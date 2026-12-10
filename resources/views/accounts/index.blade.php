@@ -1,0 +1,83 @@
+@extends('layouts.app')
+@section('title', 'Account Management')
+
+@section('content')
+    <div class="page-head">
+        <div><h1>Account Management</h1><p class="muted">Create, update and delete system accounts. Deleted accounts go to the Inactive List.</p></div>
+        <button type="button" class="btn btn--primary" data-resource-create="account-modal"><x-icon name="plus" /> New account</button>
+    </div>
+
+    <div class="tabs">
+        <a href="{{ route('accounts.index') }}" class="tab is-active">Active accounts</a>
+        <a href="{{ route('accounts.inactive') }}" class="tab tab--danger">Inactive List</a>
+    </div>
+
+    <div class="card card--flush">
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Created</th><th class="text-right">Actions</th></tr></thead>
+                <tbody>
+                @foreach ($users as $user)
+                    <tr>
+                        <td><div class="file-cell"><span class="avatar">{{ $user->initials() }}</span><span class="file-title">{{ $user->name }}</span>@if ($user->is(auth()->user()))<span class="badge badge--in-use">You</span>@endif</div></td>
+                        <td>{{ $user->email }}</td>
+                        <td><span class="badge badge--role-{{ $user->role }}">{{ $user->roleLabel() }}</span></td>
+                        <td class="nowrap">{{ $user->created_at->format('M d, Y') }}</td>
+                        <td>
+                            <div class="actions">
+                                <button type="button" class="btn btn--ghost btn--sm" data-resource-edit="account-modal"
+                                        data-record="{{ json_encode(['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'role' => $user->role]) }}">
+                                    <x-icon name="edit" /> Edit
+                                </button>
+                                @unless ($user->is(auth()->user()))
+                                    <form method="POST" action="{{ route('accounts.destroy', $user) }}" data-confirm="Move {{ $user->name }} to the Inactive List? They will not be able to log in until restored.">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn--danger btn--sm" aria-label="Delete"><x-icon name="trash" /></button>
+                                    </form>
+                                @endunless
+                            </div>
+                        </td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+@endsection
+
+@push('modals')
+    <div class="modal" id="account-modal" hidden>
+        <div class="modal__backdrop" data-modal-close></div>
+        <div class="modal__dialog" role="dialog" aria-modal="true">
+            <div class="modal__head">
+                <h3 data-modal-title>New account</h3>
+                <button type="button" class="icon-btn" data-modal-close aria-label="Close"><x-icon name="x" /></button>
+            </div>
+            <form method="POST" action="{{ route('accounts.store') }}" class="form" data-resource-form
+                  data-store-url="{{ route('accounts.store') }}" data-update-base="{{ url('accounts') }}"
+                  data-create-title="New account" data-edit-title="Edit account">
+                @csrf
+                <input type="hidden" name="_method" value="PUT" disabled>
+                <label class="field"><span>Full name</span><input type="text" name="name" required maxlength="255"></label>
+                <label class="field"><span>Email</span><input type="email" name="email" required maxlength="255" autocomplete="off"></label>
+                <label class="field"><span>Role</span>
+                    <select name="role" required>
+                        @foreach ($roles as $roleKey => $roleLabel)
+                            <option value="{{ $roleKey }}" @selected($roleKey === 'user')>{{ $roleLabel }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <div class="form__row">
+                    <label class="field"><span>Password <small class="muted" data-password-hint></small></span><input type="password" name="password" minlength="8" autocomplete="new-password" data-required-on-create></label>
+                    <label class="field"><span>Confirm password</span><input type="password" name="password_confirmation" minlength="8" autocomplete="new-password" data-required-on-create></label>
+                </div>
+                <p class="muted small">When editing, leave the password blank to keep the current one. New accounts require a password.</p>
+                <div class="modal__foot">
+                    <button type="button" class="btn btn--ghost" data-modal-close>Cancel</button>
+                    <button type="submit" class="btn btn--primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+@endpush

@@ -1,0 +1,52 @@
+<?php
+
+return [
+
+    /*
+    | Project codes (code => title) handled by the Socioeconomic Division.
+    */
+    'projects' => [
+        'TSE-000-000' => 'Socioeconomics Division',
+        'TSE-100-000' => 'Statistical Series on the Rice Economy',
+        'TSE-200-000' => 'Socioeconomic Researches on the Philippine Rice Industry',
+        'TSE-300-000' => 'Policy Research and Advocacy',
+    ],
+
+    /*
+    | Document categories available under every project (slug => label).
+    */
+    'categories' => [
+        'protocol' => 'Protocol',
+        'ppmp' => 'PPMP',
+        'proposal' => 'Proposal',
+        'reports' => 'Reports',
+        'legal' => 'Legal',
+    ],
+
+    /*
+    | Service Contractor documents (slug => label).
+    */
+    'contract_types' => [
+        'contract' => 'Contract',
+        'rfp' => 'RFP',
+    ],
+
+    'allowed_extensions' => ['pdf', 'doc', 'docx', 'xls', 'xlsx'],
+
+    // Per file, in kilobytes. Remember to raise upload_max_filesize / post_max_size in php.ini too.
+    'max_upload_kilobytes' => 20480,
+
+    'inventory' => [
+        'categories' => [
+            'Office Supplies',
+            'Office Equipment',
+            'IT Equipment',
+            'Furniture',
+            'Vehicle',
+            'Field Equipment',
+            'Other',
+        ],
+        'statuses' => ['Available', 'In Use', 'Under Repair', 'Disposed', 'Lost'],
+        'conditions' => ['New', 'Good', 'Fair', 'Poor'],
+    ],
+];
