@@ -37,3 +37,18 @@ Deleting an account moves it to Account Management > Inactive List (soft delete)
 - Word/Excel preview uses mammoth.js and SheetJS loaded from cdnjs (internet needed for those two). PDF preview is built into the browser. Old `.doc` files can be downloaded but not previewed.
 
 Run tests: `php artisan test`
+
+## Inventory export
+
+Inventory > Export Excel / Export PDF downloads the list with the filters and sorting currently applied.
+Built in (no Composer package needed). Run `php artisan migrate` after updating: it renames Property Number to
+Barcode Number and Assigned to to Accountable, and adds Co-Accountable. The old Supplier, Project and Description
+columns stay in the database (their data is kept) but are no longer shown.
+
+## Inventory conditions, accountables and sets
+
+- Accountable is a fixed A-Z list in `config/sed.php` (`inventory.accountables`). Edit that list to add or remove people.
+- Conditions: Serviceable, Unserviceable, Under Repair, For Repair. `php artisan migrate` maps old values:
+  New / Good / Fair => Serviceable, Poor => For Repair.
+- Status was removed from the form, table, filters and exports (the old column stays in the database).
+- IT Equipment recorded with Unit = "Set" can list its parts (Power Supply, Monitor, ...) and assign each to a person.

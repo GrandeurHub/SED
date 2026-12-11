@@ -12,7 +12,7 @@
     <div class="main">
         <header class="topbar">
             <button type="button" class="brand-toggle topbar__menu" data-sidebar-toggle aria-label="Open navigation" title="Open navigation">
-                <span class="brand__mark brand__mark--logo"><img class="brand__letter" src="{{ asset('images/sed-logo-small.png') }}" alt="SED"><x-icon name="sidebar" class="icon brand__open" /></span>
+                <span class="brand__mark brand__mark--logo"><img class="brand__letter logo--light" src="{{ asset('images/sed-logo-small.png') }}" alt="SED"><img class="brand__letter logo--dark" src="{{ asset('images/sed-logo-small-white.png') }}" alt="" aria-hidden="true"><x-icon name="sidebar" class="icon brand__open" /></span>
             </button>
             <div class="topbar__title">@yield('title', 'Home')</div>
             <div class="topbar__tools">

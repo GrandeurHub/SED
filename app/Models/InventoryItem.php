@@ -3,25 +3,23 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class InventoryItem extends Model
 {
     protected $fillable = [
-        'property_number',
+        'barcode_number',
         'item_name',
         'category',
         'brand_model',
         'serial_number',
-        'description',
         'quantity',
         'unit',
         'unit_cost',
         'date_acquired',
-        'supplier',
         'location',
-        'assigned_to',
-        'project_code',
-        'status',
+        'accountable',
+        'co_accountable',
         'item_condition',
         'remarks',
     ];
@@ -33,6 +31,18 @@ class InventoryItem extends Model
             'unit_cost' => 'decimal:2',
             'date_acquired' => 'date:Y-m-d',
         ];
+    }
+
+    public function components(): HasMany
+    {
+        return $this->hasMany(InventoryItemComponent::class)->orderBy('position')->orderBy('id');
+    }
+
+    /** Only IT Equipment recorded as a "Set" can have parts that are assigned to different people. */
+    public static function canHaveComponents(?string $category, ?string $unit): bool
+    {
+        return strtolower(trim((string) $category)) === 'it equipment'
+            && preg_match('/^sets?$/i', trim((string) $unit)) === 1;
     }
 
     public function getTotalCostAttribute(): float

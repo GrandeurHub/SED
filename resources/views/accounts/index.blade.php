@@ -19,7 +19,7 @@
                 <tbody>
                 @foreach ($users as $user)
                     <tr>
-                        <td><div class="file-cell"><span class="avatar">{{ $user->initials() }}</span><span class="file-title">{{ $user->name }}</span>@if ($user->is(auth()->user()))<span class="badge badge--in-use">You</span>@endif</div></td>
+                        <td><div class="file-cell"><x-avatar :user="$user" /><span class="file-title">{{ $user->name }}</span>@if ($user->is(auth()->user()))<span class="badge badge--in-use">You</span>@endif</div></td>
                         <td>{{ $user->email }}</td>
                         <td><span class="badge badge--role-{{ $user->role }}">{{ $user->roleLabel() }}</span></td>
                         <td class="nowrap">{{ $user->created_at->format('M d, Y') }}</td>
@@ -54,7 +54,7 @@
                 <h3 data-modal-title>New account</h3>
                 <button type="button" class="icon-btn" data-modal-close aria-label="Close"><x-icon name="x" /></button>
             </div>
-            <form method="POST" action="{{ route('accounts.store') }}" class="form" data-resource-form
+            <form method="POST" action="{{ route('accounts.store') }}" enctype="multipart/form-data" class="form" data-resource-form
                   data-store-url="{{ route('accounts.store') }}" data-update-base="{{ url('accounts') }}"
                   data-create-title="New account" data-edit-title="Edit account">
                 @csrf
@@ -72,6 +72,11 @@
                     <label class="field"><span>Password <small class="muted" data-password-hint></small></span><input type="password" name="password" minlength="8" autocomplete="new-password" data-required-on-create></label>
                     <label class="field"><span>Confirm password</span><input type="password" name="password_confirmation" minlength="8" autocomplete="new-password" data-required-on-create></label>
                 </div>
+                <label class="field">
+                    <span>Profile photo <small class="muted">(JPG, PNG, WebP or GIF, up to 2 MB)</small></span>
+                    <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp,image/gif">
+                </label>
+                <label class="check"><input type="checkbox" name="remove_avatar" value="1"> <span>Remove current photo</span></label>
                 <p class="muted small">When editing, leave the password blank to keep the current one. New accounts require a password.</p>
                 <div class="modal__foot">
                     <button type="button" class="btn btn--ghost" data-modal-close>Cancel</button>

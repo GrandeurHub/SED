@@ -12,20 +12,29 @@
 
 <div class="login">
     <section class="login__brand">
-        <span class="brand__mark brand__mark--lg">S</span>
-        <h1>Socioeconomic Division</h1>
+        <div class="login__content">
+        <img class="login__logo" src="{{ asset('images/sed-logo-full-white.png') }}" alt="SED — Socioeconomics Division">
+        <h1>Socioeconomics Division System</h1>
         <p>Projects, service contracts and inventory — organised in one secure workspace.</p>
         <ul>
-            <li>Project documents by TSE project code</li>
+            <li>Project documents by Project Code</li>
             <li>Service contractor contracts and RFPs</li>
-            <li>Division inventory records</li>
+            <li>Division Property inventory records</li>
         </ul>
+        </div>
+
+        <footer class="login__logos">
+            <span class="login__logos-plate">
+                <img src="{{ asset('images/bp-logo.png') }}" alt="Bagong Pilipinas">
+                <img src="{{ asset('images/da-philrice-logo.png') }}" alt="Department of Agriculture — PhilRice">
+            </span>
+        </footer>
     </section>
 
     <section class="login__panel">
         <form method="POST" action="{{ route('login.store') }}" class="login__form">
             @csrf
-            <h2>Welcome back</h2>
+            <h1>Welcome back</h1>
             <p class="muted">Sign in to continue to the SED system.</p>
 
             @if ($errors->any())
@@ -40,7 +49,7 @@
                 <span>Password</span>
                 <span class="password-field">
                     <input type="password" name="password" required autocomplete="current-password" data-password-input>
-                    <button type="button" class="password-field__toggle" data-password-toggle aria-label="Show password" aria-pressed="false" title="Show password">
+                    <button type="button" class="password-field__toggle" data-password-toggle aria-label="Hold to show password" aria-pressed="false" title="Hold to show password">
                         <span class="password-field__eye"><x-icon name="eye" /></span>
                         <span class="password-field__eye-off"><x-icon name="eye-off" /></span>
                     </button>

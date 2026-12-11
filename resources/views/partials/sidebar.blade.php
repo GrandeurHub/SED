@@ -7,8 +7,13 @@
 <aside class="sidebar" id="sidebar" aria-label="Main navigation">
     <div class="sidebar__head">
         <a href="{{ route('home') }}" class="brand" aria-label="SED Home" data-brand>
-            <img class="brand__full" src="{{ asset('images/sed-logo-full.png') }}" alt="SED — Socioeconomics Division">
-            <span class="brand__mark brand__mark--logo"><img class="brand__letter" src="{{ asset('images/sed-logo-small.png') }}" alt="SED"><x-icon name="sidebar" class="icon brand__open" /></span>
+            <img class="brand__full logo--light" src="{{ asset('images/sed-logo-full.png') }}" alt="SED — Socioeconomics Division">
+            <img class="brand__full logo--dark" src="{{ asset('images/sed-logo-full-white.png') }}" alt="" aria-hidden="true">
+            <span class="brand__mark brand__mark--logo">
+                <img class="brand__letter logo--light" src="{{ asset('images/sed-logo-small.png') }}" alt="SED">
+                <img class="brand__letter logo--dark" src="{{ asset('images/sed-logo-small-white.png') }}" alt="" aria-hidden="true">
+                <x-icon name="sidebar" class="icon brand__open" />
+            </span>
         </a>
         <button type="button" class="icon-btn" data-sidebar-toggle title="Close navigation" aria-label="Close navigation">
             <x-icon name="sidebar" />
@@ -56,15 +61,17 @@
                 <span class="nav__icon"><x-icon name="users" /></span><span class="nav__label">Account Management</span>
             </a>
         @endif
+
+        <div class="sidebar__partner">
+            <img class="logo--light" src="{{ asset('images/philrice-logo.png') }}" alt="Department of Agriculture — Philippine Rice Research Institute">
+            <img class="logo--dark" src="{{ asset('images/philrice-logo-white.png') }}" alt="" aria-hidden="true">
+        </div>
     </nav>
 
     <div class="sidebar__foot">
-        <div class="sidebar__partner">
-            <img src="{{ asset('images/philrice-logo.png') }}" alt="Department of Agriculture — Philippine Rice Research Institute">
-        </div>
-        <div class="user-chip" title="{{ auth()->user()->name }}">
-            <span class="avatar">{{ auth()->user()->initials() }}</span>
+        <a href="{{ route('profile.show') }}" class="user-chip" title="My profile">
+            <x-avatar :user="auth()->user()" />
             <span class="user-chip__text"><strong>{{ auth()->user()->name }}</strong><small>{{ auth()->user()->roleLabel() }}</small></span>
-        </div>
+        </a>
     </div>
 </aside>

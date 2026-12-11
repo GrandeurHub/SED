@@ -67,18 +67,29 @@
         });
     });
 
-    /* ---------- Password peek ---------- */
+    /* ---------- Password peek: hold to show, release to hide ---------- */
     document.querySelectorAll('[data-password-toggle]').forEach((button) => {
         const input = button.closest('.password-field').querySelector('[data-password-input]');
-        button.addEventListener('click', () => {
-            const show = input.type === 'password';
+
+        const reveal = (show) => {
             input.type = show ? 'text' : 'password';
             button.classList.toggle('is-showing', show);
             button.setAttribute('aria-pressed', String(show));
-            button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-            button.title = show ? 'Hide password' : 'Show password';
-            input.focus();
+        };
+        const hold = (event) => { event.preventDefault(); reveal(true); };
+        const release = () => reveal(false);
+
+        button.title = 'Hold to show password';
+        button.setAttribute('aria-label', 'Hold to show password');
+
+        button.addEventListener('pointerdown', hold);
+        ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((name) => button.addEventListener(name, release));
+        button.addEventListener('keydown', (event) => {
+            if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); reveal(true); }
         });
+        button.addEventListener('keyup', release);
+        button.addEventListener('contextmenu', (event) => event.preventDefault());
+        window.addEventListener('blur', release);
     });
 
     /* ---------- Dropdown that navigates (project picker) ---------- */
@@ -148,6 +159,15 @@
 
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeModals(); } });
 
+    /* Export dropdown: close when clicking elsewhere, choosing a format, or pressing Escape */
+    const closeDropdowns = (except) => document.querySelectorAll('details[data-dropdown][open]').forEach((menu) => { if (menu !== except) { menu.open = false; } });
+    document.addEventListener('click', (event) => {
+        const menu = event.target.closest('details[data-dropdown]');
+        closeDropdowns(menu);
+        if (menu && event.target.closest('.dropdown__menu a')) { setTimeout(() => { menu.open = false; }, 0); }
+    });
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeDropdowns(null); } });
+
     /* Create / edit forms (inventory items, accounts) */
     const prepareResourceForm = (modal, record) => {
         const form = modal.querySelector('form[data-resource-form]');
@@ -155,6 +175,8 @@
         const title = modal.querySelector('[data-modal-title]');
 
         form.reset();
+        form.querySelectorAll('[data-legacy-option]').forEach((option) => option.remove());
+        clearComponents(form);
 
         form.querySelectorAll('[data-required-on-create]').forEach((field) => { field.required = !record; });
         const hint = form.querySelector('[data-password-hint]');
@@ -166,14 +188,119 @@
             title.textContent = form.dataset.editTitle;
             Object.keys(record).forEach((key) => {
                 const field = form.elements[key];
-                if (field && field.type !== 'file') { field.value = record[key] === null ? '' : record[key]; }
+                if (field && field.type !== 'file') {
+                    field.value = record[key] === null ? '' : record[key];
+                    // An older record may hold a value that is no longer in the list: keep it selectable.
+                    if (field.tagName === 'SELECT' && record[key] && field.value !== String(record[key])) {
+                        const legacy = document.createElement('option');
+                        legacy.value = record[key];
+                        legacy.textContent = record[key];
+                        legacy.dataset.legacyOption = '1';
+                        field.appendChild(legacy);
+                        field.value = record[key];
+                    }
+                }
             });
+            if (Array.isArray(record.components)) {
+                record.components.forEach((component) => addComponent(form, component.name, component.accountable));
+            }
         } else {
             form.action = form.dataset.storeUrl;
             methodInput.disabled = true;
             title.textContent = form.dataset.createTitle;
         }
+        syncComponentSection(form);
     };
+
+    /* ---------- IT Equipment sets: parts that can be assigned to other people ---------- */
+    let componentCounter = 0;
+
+    const componentSection = (form) => form.querySelector('[data-set-components]');
+
+    const clearComponents = (form) => {
+        const section = componentSection(form);
+        if (section) { section.querySelector('[data-component-rows]').replaceChildren(); }
+    };
+
+    const addComponent = (form, name = '', accountable = '') => {
+        const section = componentSection(form);
+        if (!section) { return; }
+        const template = section.querySelector('[data-component-template]');
+        const index = 'c' + (componentCounter += 1);
+        const row = template.content.firstElementChild.cloneNode(true);
+        row.querySelectorAll('[name]').forEach((field) => { field.name = field.name.replace('__INDEX__', index); });
+        row.querySelector('input[type="text"]').value = name;
+        const select = row.querySelector('select');
+        select.value = accountable || '';
+        if (accountable && select.value !== accountable) {
+            const legacy = document.createElement('option');
+            legacy.value = accountable;
+            legacy.textContent = accountable;
+            select.appendChild(legacy);
+            select.value = accountable;
+        }
+        section.querySelector('[data-component-rows]').appendChild(row);
+    };
+
+    // The section is only for IT Equipment recorded as a "Set".
+    const syncComponentSection = (form) => {
+        const section = componentSection(form);
+        if (!section) { return; }
+        const category = (form.elements.category ? form.elements.category.value : '').trim().toLowerCase();
+        const unit = (form.elements.unit ? form.elements.unit.value : '').trim().toLowerCase();
+        const applies = category === 'it equipment' && /^sets?$/.test(unit);
+
+        section.hidden = !applies;
+        // Hidden parts are not sent, so the server clears them.
+        section.querySelectorAll('input, select').forEach((field) => { field.disabled = !applies; });
+        if (applies && section.querySelector('[data-component-rows]').children.length === 0) {
+            addComponent(form);
+        }
+    };
+
+    document.querySelectorAll('form[data-resource-form]').forEach((form) => {
+        if (!componentSection(form)) { return; }
+        ['category', 'unit'].forEach((name) => {
+            const field = form.elements[name];
+            if (field) {
+                field.addEventListener('input', () => syncComponentSection(form));
+                field.addEventListener('change', () => syncComponentSection(form));
+            }
+        });
+        syncComponentSection(form);
+    });
+
+    document.addEventListener('click', (event) => {
+        const add = event.target.closest('[data-component-add]');
+        if (add) { addComponent(add.closest('form')); return; }
+
+        const preset = event.target.closest('[data-component-preset]');
+        if (preset) {
+            const form = preset.closest('form');
+            const section = componentSection(form);
+            const names = JSON.parse(section.dataset.preset || '[]');
+            // Drop empty rows first, then add any standard part that is not listed yet.
+            section.querySelectorAll('.set-components__row').forEach((row) => {
+                if (!row.querySelector('input[type="text"]').value.trim()) { row.remove(); }
+            });
+            const present = Array.from(section.querySelectorAll('input[type="text"]')).map((input) => input.value.trim().toLowerCase());
+            names.forEach((name) => { if (!present.includes(name.toLowerCase())) { addComponent(form, name); } });
+            return;
+        }
+
+        const remove = event.target.closest('[data-component-remove]');
+        if (remove) { remove.closest('.set-components__row').remove(); return; }
+
+        const toggle = event.target.closest('[data-component-toggle]');
+        if (toggle) {
+            const row = document.getElementById(toggle.dataset.componentToggle);
+            if (row) {
+                row.hidden = !row.hidden;
+                toggle.classList.toggle('is-open', !row.hidden);
+                toggle.setAttribute('aria-expanded', String(!row.hidden));
+            }
+        }
+    });
 
     /* ---------- File preview ---------- */
     const libraries = {

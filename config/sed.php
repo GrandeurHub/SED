@@ -46,7 +46,17 @@ return [
             'Field Equipment',
             'Other',
         ],
-        'statuses' => ['Available', 'In Use', 'Under Repair', 'Disposed', 'Lost'],
-        'conditions' => ['New', 'Good', 'Fair', 'Poor'],
+        // Starting list only: it is copied into the database once. Add or remove people from the Inventory page afterwards.
+        'accountables' => [
+            'Aileen C. Litonjua',
+            'Alice B. Mataia',
+            'Jaime A. Manalo IV',
+            'Marco Antonio M. Baltazar',
+            'Rowena G. Manalili',
+            'Suennie Jane P. De Leon',
+        ],
+        'conditions' => ['Serviceable', 'Unserviceable', 'Under Repair', 'For Repair'],
+        // Suggested parts for an IT Equipment "Set" (for example a Desktop Set).
+        'set_components' => ['Power Supply', 'Monitor', 'Keyboard', 'Mouse', 'System Unit (CPU)', 'Webcam'],
     ],
 ];

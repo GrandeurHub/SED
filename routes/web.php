@@ -6,6 +6,8 @@ use App\Http\Controllers\ContractController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\InventoryPersonController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +22,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/', HomeController::class)->name('home');
     Route::view('/about', 'about')->name('about');
 
+    // Profile photos
+    Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
+    Route::post('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/avatars/{user}', [ProfileController::class, 'avatar'])->withTrashed()->name('avatars.show');
+
     // Projects
     Route::get('/projects', [ProjectController::class, 'index'])->name('projects.index');
     Route::get('/projects/{code}', [ProjectController::class, 'show'])->name('projects.show');
@@ -29,7 +36,7 @@ Route::middleware('auth')->group(function () {
         ->name('projects.files.store');
 
     // Contracts
-    Route::redirect('/contracts', '/contracts/contract');
+    Route::get('/contracts', fn () => redirect()->route('contracts.index', 'contract'));
     Route::get('/contracts/{type}', [ContractController::class, 'index'])->name('contracts.index');
     Route::post('/contracts/{type}', [ContractController::class, 'store'])
         ->middleware('role:super_admin,admin')
@@ -44,9 +51,17 @@ Route::middleware('auth')->group(function () {
 
     // Inventory
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
+    Route::get('/inventory/print', [InventoryController::class, 'print'])->name('inventory.print');
+    Route::get('/inventory/export/{format}', [InventoryController::class, 'export'])
+        ->whereIn('format', ['xlsx', 'pdf'])
+        ->name('inventory.export');
     Route::middleware('role:super_admin,admin')->group(function () {
         Route::post('/inventory', [InventoryController::class, 'store'])->name('inventory.store');
         Route::put('/inventory/{inventoryItem}', [InventoryController::class, 'update'])->name('inventory.update');
+
+        // Accountable / Co-Accountable list
+        Route::post('/inventory/people', [InventoryPersonController::class, 'store'])->name('inventory.people.store');
+        Route::delete('/inventory/people/{inventoryPerson}', [InventoryPersonController::class, 'destroy'])->name('inventory.people.destroy');
     });
     Route::delete('/inventory/{inventoryItem}', [InventoryController::class, 'destroy'])
         ->middleware('role:super_admin')

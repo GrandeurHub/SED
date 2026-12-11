@@ -21,7 +21,7 @@
                     <tbody>
                     @foreach ($users as $user)
                         <tr>
-                            <td><div class="file-cell"><span class="avatar">{{ $user->initials() }}</span><span class="file-title">{{ $user->name }}</span></div></td>
+                            <td><div class="file-cell"><x-avatar :user="$user" /><span class="file-title">{{ $user->name }}</span></div></td>
                             <td>{{ $user->email }}</td>
                             <td><span class="badge badge--role-{{ $user->role }}">{{ $user->roleLabel() }}</span></td>
                             <td class="nowrap">{{ $user->deleted_at->format('M d, Y') }}</td>

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AvatarStorage;
+use Illuminate\Support\Arr;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -11,6 +13,10 @@ use Illuminate\View\View;
 
 class AccountController extends Controller
 {
+    public function __construct(private AvatarStorage $avatars)
+    {
+    }
+
     public function index(): View
     {
         return view('accounts.index', [
@@ -40,9 +46,11 @@ class AccountController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'password' => ['required', 'confirmed', Password::min(8)],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
         ], $this->messages());
 
-        User::create($validated);
+        $user = User::create(Arr::except($validated, ['avatar']));
+        $this->avatars->apply($user, $request->file('avatar'));
 
         return back()->with('status', 'Account created.');
     }
@@ -54,6 +62,8 @@ class AccountController extends Controller
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'password' => ['nullable', 'confirmed', Password::min(8)],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
+            'remove_avatar' => ['nullable', 'boolean'],
         ], $this->messages());
 
         if ($validated['role'] !== User::ROLE_SUPER_ADMIN && $this->isLastSuperAdmin($user)) {
@@ -64,7 +74,8 @@ class AccountController extends Controller
             unset($validated['password']);
         }
 
-        $user->update($validated);
+        $user->update(Arr::except($validated, ['avatar', 'remove_avatar']));
+        $this->avatars->apply($user, $request->file('avatar'), $request->boolean('remove_avatar'));
 
         return back()->with('status', 'Account updated.');
     }
