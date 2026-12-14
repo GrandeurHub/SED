@@ -13,15 +13,20 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $accounts = [
-            ['name' => 'SED Super Administrator', 'email' => 'superadmin@sed.local', 'role' => User::ROLE_SUPER_ADMIN],
-            ['name' => 'SED Administrator', 'email' => 'admin@sed.local', 'role' => User::ROLE_ADMIN],
-            ['name' => 'SED User', 'email' => 'user@sed.local', 'role' => User::ROLE_USER],
+            ['first_name' => 'SED', 'last_name' => 'Super Administrator', 'email' => 'superadmin@sed.local', 'role' => User::ROLE_SUPER_ADMIN],
+            ['first_name' => 'SED', 'last_name' => 'Administrator', 'email' => 'admin@sed.local', 'role' => User::ROLE_ADMIN],
+            ['first_name' => 'SED', 'last_name' => 'User', 'email' => 'user@sed.local', 'role' => User::ROLE_USER],
         ];
 
         foreach ($accounts as $account) {
             User::updateOrCreate(
                 ['email' => $account['email']],
-                ['name' => $account['name'], 'role' => $account['role'], 'password' => 'ChangeMe123!'],
+                [
+                    'first_name' => $account['first_name'],
+                    'last_name' => $account['last_name'],
+                    'role' => $account['role'],
+                    'password' => 'ChangeMe123!',
+                ],
             );
         }
     }

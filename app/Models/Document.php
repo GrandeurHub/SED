@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Number;
 
 class Document extends Model
 {
@@ -17,6 +16,9 @@ class Document extends Model
         'category',
         'title',
         'contractor_name',
+        'contractor_user_id',
+        'contractor_id_number',
+        'position',
         'year',
         'period_from',
         'period_to',
@@ -45,6 +47,44 @@ class Document extends Model
         return $this->period_from->format('M d').' – '.$this->period_to->format('M d, Y');
     }
 
+    /** The account of the service contractor (kept even if that account was later deleted). */
+    public function contractorUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'contractor_user_id')->withTrashed();
+    }
+
+    /** "21-0126 | Borja, Zharen May Z." Uses the live account, or the name and ID saved with the file. */
+    public function getContractorLabelAttribute(): string
+    {
+        if ($this->contractorUser) {
+            return $this->contractorUser->contractor_label;
+        }
+
+        $label = trim(($this->contractor_id_number ? $this->contractor_id_number.' | ' : '').(string) $this->contractor_name);
+
+        return $label === '' ? '—' : $label;
+    }
+
+    /** "Borja, Zharen May Z." (no ID number). Uses the live account, or the name saved with the file. */
+    public function getContractorFullNameAttribute(): string
+    {
+        $name = $this->contractorUser
+            ? $this->contractorUser->contractor_name
+            : trim((string) $this->contractor_name);
+
+        return $name === '' ? '—' : $name;
+    }
+
+    /** "21-0126". Uses the live account, or the ID number saved with the file. */
+    public function getContractorIdNumberLabelAttribute(): string
+    {
+        $id = $this->contractorUser
+            ? trim((string) $this->contractorUser->id_number)
+            : trim((string) $this->contractor_id_number);
+
+        return $id === '' ? '—' : $id;
+    }
+
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by')->withTrashed();
@@ -52,7 +92,18 @@ class Document extends Model
 
     public function getReadableSizeAttribute(): string
     {
-        return Number::fileSize((int) $this->size, 1);
+        // Plain PHP so it does not need the "intl" extension that Laravel's Number helper requires.
+        $bytes = (int) $this->size;
+        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        $value = (float) $bytes;
+        $position = 0;
+
+        while ($value >= 1024 && $position < count($units) - 1) {
+            $value /= 1024;
+            $position++;
+        }
+
+        return ($position === 0 ? (string) $bytes : number_format($value, 1)).' '.$units[$position];
     }
 
     public function getLocationLabelAttribute(): string

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ContractController;
+use App\Http\Controllers\ContractPositionController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InventoryController;
@@ -66,6 +67,14 @@ Route::middleware('auth')->group(function () {
     Route::delete('/inventory/{inventoryItem}', [InventoryController::class, 'destroy'])
         ->middleware('role:super_admin')
         ->name('inventory.destroy');
+
+    // Settings (Super Administrators and Administrators)
+    Route::middleware('role:super_admin,admin')->prefix('settings')->name('settings.')->group(function () {
+        Route::get('/', fn () => redirect()->route('settings.positions.index'))->name('index');
+        Route::get('/positions', [ContractPositionController::class, 'index'])->name('positions.index');
+        Route::post('/positions', [ContractPositionController::class, 'store'])->name('positions.store');
+        Route::delete('/positions/{contractPosition}', [ContractPositionController::class, 'destroy'])->name('positions.destroy');
+    });
 
     // Inactive accounts: Administrators and Super Administrators can restore them
     Route::middleware('role:super_admin,admin')->prefix('accounts')->name('accounts.')->group(function () {

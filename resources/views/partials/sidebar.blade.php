@@ -3,6 +3,7 @@
     $activeType = request()->route('type');
     $onProjects = request()->routeIs('projects.*');
     $onContracts = request()->routeIs('contracts.*');
+    $onSettings = request()->routeIs('settings.*');
 @endphp
 <aside class="sidebar" id="sidebar" aria-label="Main navigation">
     <div class="sidebar__head">
@@ -60,6 +61,11 @@
                class="nav__item {{ request()->routeIs('accounts.*') ? 'is-active' : '' }}" title="Account Management">
                 <span class="nav__icon"><x-icon name="users" /></span><span class="nav__label">Account Management</span>
             </a>
+
+            {{-- Settings: Super Administrators and Administrators only --}}
+            <a href="{{ route('settings.positions.index') }}" class="nav__item {{ $onSettings ? 'is-active' : '' }}" title="Settings">
+                <span class="nav__icon"><x-icon name="settings" /></span><span class="nav__label">Settings</span>
+            </a>
         @endif
 
         <div class="sidebar__partner">
@@ -71,7 +77,7 @@
     <div class="sidebar__foot">
         <a href="{{ route('profile.show') }}" class="user-chip" title="My profile">
             <x-avatar :user="auth()->user()" />
-            <span class="user-chip__text"><strong>{{ auth()->user()->name }}</strong><small>{{ auth()->user()->roleLabel() }}</small></span>
+            <span class="user-chip__text"><strong>{{ auth()->user()->display_name }}</strong><small>{{ auth()->user()->roleLabel() }}</small></span>
         </a>
     </div>
 </aside>

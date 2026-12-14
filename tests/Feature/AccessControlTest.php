@@ -65,14 +65,15 @@ class AccessControlTest extends TestCase
         $this->actingAs($superAdmin)->get('/accounts')->assertOk();
 
         $this->actingAs($superAdmin)->post('/accounts', [
-            'name' => 'New Person',
+            'first_name' => 'New',
+            'last_name' => 'Person',
             'email' => 'new.person@sed.local',
             'role' => User::ROLE_USER,
             'password' => 'Str0ngPassw0rd!',
             'password_confirmation' => 'Str0ngPassw0rd!',
         ])->assertRedirect();
 
-        $this->assertDatabaseHas('users', ['email' => 'new.person@sed.local', 'role' => User::ROLE_USER]);
+        $this->assertDatabaseHas('users', ['email' => 'new.person@sed.local', 'role' => User::ROLE_USER, 'name' => 'New Person']);
     }
 
     public function test_projects_page_opens_with_dropdown_and_document_tabs(): void
@@ -99,8 +100,12 @@ class AccessControlTest extends TestCase
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $file = fn () => UploadedFile::fake()->create('contract.pdf', 10, 'application/pdf');
 
+        $contractor = User::factory()->create([
+            'first_name' => 'Juan', 'middle_name' => 'Pedro', 'last_name' => 'Dela Cruz', 'id_number' => 'SC-0001',
+        ]);
+
         $this->actingAs($admin)->post('/contracts/contract', [
-            'contractor_name' => 'Acme Services',
+            'contractor_user_id' => $contractor->id,
             'year' => 2026,
             'period_from' => '2025-12-01',
             'period_to' => '2026-03-31',
@@ -108,7 +113,7 @@ class AccessControlTest extends TestCase
         ])->assertSessionHasErrors('period_from');
 
         $this->actingAs($admin)->post('/contracts/rfp', [
-            'contractor_name' => 'Acme Services',
+            'contractor_user_id' => $contractor->id,
             'year' => 2026,
             'period_from' => '2026-02-01',
             'period_to' => '2026-06-30',
@@ -315,5 +320,118 @@ class AccessControlTest extends TestCase
             'item_name' => 'Webcam', 'category' => 'IT Equipment', 'quantity' => 1, 'item_condition' => 'Serviceable',
             'co_accountable' => 'Pedro Reyes',
         ])->assertSessionHasErrors('co_accountable');
+    }
+
+    public function test_contractors_come_from_accounts_that_have_an_id_number(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $contractor = User::factory()->create([
+            'first_name' => 'Zharen May', 'middle_name' => 'Zalamea', 'last_name' => 'Borja', 'id_number' => '21-0126',
+        ]);
+        $noId = User::factory()->create(['first_name' => 'No', 'last_name' => 'Id']);
+
+        $this->assertSame('21-0126 | Borja, Zharen May Z.', $contractor->contractor_label);
+        $this->assertSame('Zharen May Zalamea Borja', $contractor->name);
+
+        // The upload form lists only accounts with an ID number, written as "ID | Last, First M."
+        $this->actingAs($admin)->get('/contracts/rfp')->assertOk()
+            ->assertSee('21-0126 | Borja, Zharen May Z.')
+            ->assertDontSee('Id, No')
+            ->assertDontSee('Manage service contractors');
+
+        $payload = fn (array $extra = []) => array_merge([
+            'contractor_user_id' => $contractor->id,
+            'year' => 2026,
+            'period_from' => '2026-02-01',
+            'period_to' => '2026-06-30',
+            'files' => [UploadedFile::fake()->create('rfp.pdf', 10, 'application/pdf')],
+        ], $extra);
+
+        // An account without an ID number (or a made-up one) cannot be used as a contractor.
+        $this->actingAs($admin)->post('/contracts/rfp', $payload(['contractor_user_id' => $noId->id]))->assertSessionHasErrors('contractor_user_id');
+        $this->actingAs($admin)->post('/contracts/rfp', $payload(['contractor_user_id' => 9999]))->assertSessionHasErrors('contractor_user_id');
+
+        \App\Models\ContractPosition::create(['name' => 'Research Assistant']);
+        $this->actingAs($admin)->post('/contracts/rfp', $payload(['position' => 'Not Listed']))->assertSessionHasErrors('position');
+        $this->actingAs($admin)->post('/contracts/rfp', $payload(['position' => 'Research Assistant']))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('documents', [
+            'category' => 'rfp', 'contractor_user_id' => $contractor->id, 'contractor_id_number' => '21-0126',
+            'contractor_name' => 'Borja, Zharen May Z.', 'position' => 'Research Assistant',
+        ]);
+
+        // The list shows the contractor in bold as "ID | Name" and has no File column.
+        $this->actingAs($admin)->get('/contracts/rfp')->assertOk()
+            ->assertSee('<strong>21-0126 | Borja, Zharen May Z.</strong>', false)
+            ->assertDontSee('<th>File</th>', false)
+            ->assertDontSee('<th>ID No.</th>', false);
+
+        // The contractor filter and search both work with the account.
+        $this->actingAs($admin)->get('/contracts/rfp?contractor='.$contractor->id)->assertOk()->assertSee('21-0126 | Borja');
+        $this->actingAs($admin)->get('/contracts/rfp?q=21-0126')->assertOk()->assertSee('21-0126 | Borja');
+        $this->actingAs($admin)->get('/contracts/rfp?q=Nobody')->assertOk()->assertDontSee('21-0126 | Borja');
+
+        // The upload form shows the heading for its tab.
+        $this->actingAs($admin)->get('/contracts/contract')->assertOk()->assertSee('Add SC Contract (Scanned)');
+        $this->actingAs($admin)->get('/contracts/rfp')->assertOk()->assertSee('Add Request for Personnel (RFP)');
+    }
+
+    public function test_settings_positions_are_for_administrators_only(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+        $member = User::factory()->create(['role' => User::ROLE_USER]);
+
+        $this->actingAs($member)->get('/settings/positions')->assertForbidden();
+        $this->actingAs($member)->post('/settings/positions', ['name' => 'Analyst'])->assertForbidden();
+        $this->actingAs($member)->get('/')->assertOk()->assertDontSee('/settings/positions');
+
+        $this->actingAs($admin)->get('/')->assertOk()->assertSee('/settings/positions');
+        $this->actingAs($superAdmin)->get('/settings/positions')->assertOk()->assertSee('Add Position');
+
+        $this->actingAs($admin)->post('/settings/positions', ['name' => 'Research  Assistant'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('contract_positions', ['name' => 'Research Assistant']);
+        $this->actingAs($admin)->post('/settings/positions', ['name' => 'research assistant'])->assertSessionHasErrors('name');
+
+        $position = \App\Models\ContractPosition::where('name', 'Research Assistant')->firstOrFail();
+        $this->actingAs($member)->delete('/settings/positions/'.$position->id)->assertForbidden();
+        $this->actingAs($admin)->delete('/settings/positions/'.$position->id)->assertRedirect();
+        $this->assertDatabaseMissing('contract_positions', ['name' => 'Research Assistant']);
+    }
+
+    public function test_accounts_have_name_parts_and_an_id_number(): void
+    {
+        $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+
+        $this->actingAs($superAdmin)->post('/accounts', [
+            'first_name' => 'Zharen  May', 'middle_name' => 'Zalamea', 'last_name' => 'Borja', 'id_number' => '21-0126',
+            'email' => 'zharen@example.com', 'role' => 'user', 'password' => 'Password123!', 'password_confirmation' => 'Password123!',
+        ])->assertSessionHasNoErrors();
+
+        $account = User::where('email', 'zharen@example.com')->firstOrFail();
+        $this->assertSame('Zharen May Zalamea Borja', $account->name);
+        $this->assertSame('21-0126', $account->id_number);
+
+        // First and last name are required; the ID number must be unique.
+        $this->actingAs($superAdmin)->post('/accounts', [
+            'first_name' => '', 'last_name' => '', 'email' => 'x@example.com', 'role' => 'user',
+            'password' => 'Password123!', 'password_confirmation' => 'Password123!',
+        ])->assertSessionHasErrors(['first_name', 'last_name']);
+        $this->actingAs($superAdmin)->post('/accounts', [
+            'first_name' => 'Other', 'last_name' => 'Person', 'id_number' => '21-0126', 'email' => 'other@example.com', 'role' => 'user',
+            'password' => 'Password123!', 'password_confirmation' => 'Password123!',
+        ])->assertSessionHasErrors('id_number');
+
+        // Editing rebuilds the full name.
+        $this->actingAs($superAdmin)->put('/accounts/'.$account->id, [
+            'first_name' => 'Zharen May', 'middle_name' => 'Zalamea', 'last_name' => 'Borja-Cruz', 'id_number' => '21-0126',
+            'email' => 'zharen@example.com', 'role' => 'user',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('Zharen May Zalamea Borja-Cruz', $account->fresh()->name);
+
+        // The sidebar footer shows the first and last name only.
+        $this->actingAs($account->fresh())->get('/')->assertOk()
+            ->assertSee('<strong>Zharen May Borja-Cruz</strong>', false);
     }
 }

@@ -31,6 +31,12 @@ return [
         'rfp' => 'RFP',
     ],
 
+    // Heading of the upload form for each contract type.
+    'contract_upload_titles' => [
+        'contract' => 'Add SC Contract (Scanned)',
+        'rfp' => 'Add Request for Personnel (RFP)',
+    ],
+
     'allowed_extensions' => ['pdf', 'doc', 'docx', 'xls', 'xlsx'],
 
     // Per file, in kilobytes. Remember to raise upload_max_filesize / post_max_size in php.ini too.

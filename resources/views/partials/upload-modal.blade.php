@@ -1,23 +1,43 @@
-{{-- Expects $action and optional $withContractFields, $contractors --}}
-@php $withContractFields = $withContractFields ?? false; @endphp
+{{-- Expects $action and optional $modalTitle, $withContractFields, $serviceContractors, $positions --}}
+@php
+    $withContractFields = $withContractFields ?? false;
+    $modalTitle = $modalTitle ?? 'Add File';
+@endphp
 <div class="modal" id="upload-modal" hidden>
     <div class="modal__backdrop" data-modal-close></div>
     <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="upload-title">
         <div class="modal__head">
-            <h3 id="upload-title">Add files</h3>
+            <h3 id="upload-title">{{ $modalTitle }}</h3>
             <button type="button" class="icon-btn" data-modal-close aria-label="Close"><x-icon name="x" /></button>
         </div>
         <form method="POST" action="{{ $action }}" enctype="multipart/form-data" class="form">
             @csrf
             @if ($withContractFields)
                 <label class="field">
-                    <span>Service contractor name</span>
-                    <input type="text" name="contractor_name" list="contractor-options" required maxlength="255" value="{{ old('contractor_name') }}">
-                    <datalist id="contractor-options">
-                        @foreach (($contractors ?? []) as $contractorName)
-                            <option value="{{ $contractorName }}"></option>
+                    <span>Service contractor</span>
+                    <select name="contractor_user_id" required>
+                        <option value="">— Select service contractor —</option>
+                        @foreach (($serviceContractors ?? []) as $serviceContractor)
+                            <option value="{{ $serviceContractor->id }}" @selected((string) old('contractor_user_id') === (string) $serviceContractor->id)>{{ $serviceContractor->contractor_label }}</option>
                         @endforeach
-                    </datalist>
+                    </select>
+                    @if (empty($serviceContractors) || count($serviceContractors) === 0)
+                        <small class="muted">No service contractors yet. A contractor needs an account with an ID number (Account Management).</small>
+                    @else
+                        <small class="muted">Only people with an account and an ID number are listed.</small>
+                    @endif
+                </label>
+                <label class="field">
+                    <span>Position</span>
+                    <select name="position">
+                        <option value="">— Select position —</option>
+                        @foreach (($positions ?? []) as $positionOption)
+                            <option value="{{ $positionOption }}" @selected(old('position') === $positionOption)>{{ $positionOption }}</option>
+                        @endforeach
+                    </select>
+                    @if (empty($positions))
+                        <small class="muted">No positions yet. Add them under Settings.</small>
+                    @endif
                 </label>
                 <div class="form__row">
                     <label class="field">

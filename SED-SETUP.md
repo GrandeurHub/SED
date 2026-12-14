@@ -52,3 +52,10 @@ columns stay in the database (their data is kept) but are no longer shown.
   New / Good / Fair => Serviceable, Poor => For Repair.
 - Status was removed from the form, table, filters and exports (the old column stays in the database).
 - IT Equipment recorded with Unit = "Set" can list its parts (Power Supply, Monitor, ...) and assign each to a person.
+
+## Service contractors and positions (Contracts / RFP)
+
+- Contracts > Manage service contractors (Super Administrator and Administrator only) adds or removes service
+  contractors (First Name, Middle Initial(s), Last Name, ID Number) and the Position list.
+- The Contract and RFP upload forms pick the contractor and position from these dropdowns. Run `php artisan migrate`.
+- Positions start empty: add the positions you need before using the Position dropdown.

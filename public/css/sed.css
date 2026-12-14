@@ -494,3 +494,8 @@ a.stat--category.is-active:hover { background: var(--primary); }
 .people-add { flex-wrap: wrap; }
 .people-add select { flex: 1 1 100%; }
 .people-heading { margin: 16px 0 6px; font-size: .95rem; }
+
+/* ---------- Manage service contractors ---------- */
+
+/* Settings pages */
+.settings-card { max-width: 720px; }

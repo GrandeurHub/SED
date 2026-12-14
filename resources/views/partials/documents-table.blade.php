@@ -8,8 +8,11 @@
         <table class="table">
             <thead>
             <tr>
-                <th>File</th>
-                @if ($mode === 'contract')<th>Contractor</th><th>Year</th><th>Contract period</th>@endif
+                @if ($mode === 'contract')
+                    <th>Service Contractor</th><th>ID Number</th><th>Position</th><th>Year</th><th>Contract period</th>
+                @else
+                    <th>File</th>
+                @endif
                 @if ($mode === 'mixed')<th>Location</th>@endif
                 <th>Size</th>
                 <th>Added</th>
@@ -20,26 +23,29 @@
             <tbody>
             @foreach ($documents as $document)
                 <tr>
-                    <td>
-                        <div class="file-cell">
-                            <span class="ext ext--{{ $document->extension }}">{{ strtoupper($document->extension) }}</span>
-                            <div>
-                                <div class="file-title">{{ $document->title }}</div>
-                                <div class="muted small">{{ $document->original_name }}</div>
-                            </div>
-                        </div>
-                    </td>
                     @if ($mode === 'contract')
-                        <td>{{ $document->contractor_name }}</td>
+                        <td><strong>{{ $document->contractor_full_name }}</strong></td>
+                        <td class="nowrap">{{ $document->contractor_id_number_label }}</td>
+                        <td>{{ $document->position ?? '—' }}</td>
                         <td>{{ $document->year }}</td>
                         <td class="nowrap">{{ $document->period_label }}</td>
+                    @else
+                        <td>
+                            <div class="file-cell">
+                                <span class="ext ext--{{ $document->extension }}">{{ strtoupper($document->extension) }}</span>
+                                <div>
+                                    <div class="file-title">{{ $document->title }}</div>
+                                    <div class="muted small">{{ $document->original_name }}</div>
+                                </div>
+                            </div>
+                        </td>
                     @endif
                     @if ($mode === 'mixed')
                         <td>{{ $document->location_label }}</td>
                     @endif
                     <td class="nowrap">{{ $document->readable_size }}</td>
                     <td class="nowrap">{{ $document->created_at->format('M d, Y') }}</td>
-                    <td>{{ $document->uploader?->name ?? '—' }}</td>
+                    <td>{{ $document->uploader?->display_name ?? '—' }}</td>
                     <td>
                         <div class="actions">
                             <button type="button" class="btn btn--ghost btn--sm" data-preview

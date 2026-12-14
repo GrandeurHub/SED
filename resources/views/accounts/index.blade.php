@@ -15,10 +15,11 @@
     <div class="card card--flush">
         <div class="table-wrap">
             <table class="table">
-                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Created</th><th class="text-right">Actions</th></tr></thead>
+                <thead><tr><th>ID No.</th><th>Name</th><th>Email</th><th>Role</th><th>Created</th><th class="text-right">Actions</th></tr></thead>
                 <tbody>
                 @foreach ($users as $user)
                     <tr>
+                        <td class="nowrap">{{ $user->id_number ?: '—' }}</td>
                         <td><div class="file-cell"><x-avatar :user="$user" /><span class="file-title">{{ $user->name }}</span>@if ($user->is(auth()->user()))<span class="badge badge--in-use">You</span>@endif</div></td>
                         <td>{{ $user->email }}</td>
                         <td><span class="badge badge--role-{{ $user->role }}">{{ $user->roleLabel() }}</span></td>
@@ -26,7 +27,7 @@
                         <td>
                             <div class="actions">
                                 <button type="button" class="btn btn--ghost btn--sm" data-resource-edit="account-modal"
-                                        data-record="{{ json_encode(['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'role' => $user->role]) }}">
+                                        data-record="{{ json_encode(['id' => $user->id, 'first_name' => $user->first_name, 'middle_name' => $user->middle_name, 'last_name' => $user->last_name, 'id_number' => $user->id_number, 'email' => $user->email, 'role' => $user->role]) }}">
                                     <x-icon name="edit" /> Edit
                                 </button>
                                 @unless ($user->is(auth()->user()))
@@ -59,7 +60,15 @@
                   data-create-title="New account" data-edit-title="Edit account">
                 @csrf
                 <input type="hidden" name="_method" value="PUT" disabled>
-                <label class="field"><span>Full name</span><input type="text" name="name" required maxlength="255"></label>
+                <div class="form__row">
+                    <label class="field"><span>First name</span><input type="text" name="first_name" required maxlength="100" autocomplete="off"></label>
+                    <label class="field"><span>Middle name</span><input type="text" name="middle_name" maxlength="100" autocomplete="off"></label>
+                </div>
+                <div class="form__row">
+                    <label class="field"><span>Last name</span><input type="text" name="last_name" required maxlength="100" autocomplete="off"></label>
+                    <label class="field"><span>ID number</span><input type="text" name="id_number" maxlength="50" autocomplete="off" placeholder="e.g. 21-0126"></label>
+                </div>
+                <p class="muted small">An account with an ID number can be chosen as the service contractor when adding a Contract or an RFP. The ID number must be unique.</p>
                 <label class="field"><span>Email</span><input type="email" name="email" required maxlength="255" autocomplete="off"></label>
                 <label class="field"><span>Role</span>
                     <select name="role" required>

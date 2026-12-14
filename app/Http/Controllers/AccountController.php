@@ -20,7 +20,7 @@ class AccountController extends Controller
     public function index(): View
     {
         return view('accounts.index', [
-            'users' => User::query()->orderBy('name')->get(),
+            'users' => User::query()->orderByRaw('LOWER(last_name)')->orderByRaw('LOWER(first_name)')->orderBy('name')->get(),
             'roles' => User::ROLES,
         ]);
     }
@@ -42,14 +42,15 @@ class AccountController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            ...$this->nameRules(),
+            'id_number' => ['nullable', 'string', 'max:50', 'unique:users,id_number'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'password' => ['required', 'confirmed', Password::min(8)],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
         ], $this->messages());
 
-        $user = User::create(Arr::except($validated, ['avatar']));
+        $user = User::create(Arr::except($this->tidy($validated), ['avatar']));
         $this->avatars->apply($user, $request->file('avatar'));
 
         return back()->with('status', 'Account created.');
@@ -58,7 +59,8 @@ class AccountController extends Controller
     public function update(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            ...$this->nameRules(),
+            'id_number' => ['nullable', 'string', 'max:50', Rule::unique('users', 'id_number')->ignore($user->id)],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'password' => ['nullable', 'confirmed', Password::min(8)],
@@ -74,7 +76,7 @@ class AccountController extends Controller
             unset($validated['password']);
         }
 
-        $user->update(Arr::except($validated, ['avatar', 'remove_avatar']));
+        $user->update(Arr::except($this->tidy($validated), ['avatar', 'remove_avatar']));
         $this->avatars->apply($user, $request->file('avatar'), $request->boolean('remove_avatar'));
 
         return back()->with('status', 'Account updated.');
@@ -96,11 +98,42 @@ class AccountController extends Controller
     }
 
     /**
+     * @return array<string, array<int, string>>
+     */
+    private function nameRules(): array
+    {
+        return [
+            'first_name' => ['required', 'string', 'max:100'],
+            'middle_name' => ['nullable', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+        ];
+    }
+
+    /**
+     * Collapse extra spaces and store an empty middle name / ID number as null.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function tidy(array $validated): array
+    {
+        foreach (['first_name', 'middle_name', 'last_name', 'id_number'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $value = trim((string) preg_replace('/\s+/', ' ', (string) $validated[$field]));
+                $validated[$field] = $value === '' ? null : $value;
+            }
+        }
+
+        return $validated;
+    }
+
+    /**
      * @return array<string, string>
      */
     private function messages(): array
     {
         return [
+            'id_number.unique' => 'That ID number already belongs to another account.',
             'email.unique' => 'That email already belongs to an account. If it was deleted, restore it from the Inactive List.',
         ];
     }

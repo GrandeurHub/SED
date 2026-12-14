@@ -8,7 +8,9 @@
             <p class="muted">Contracts and RFPs of the Division's service contractors.</p>
         </div>
         @if (auth()->user()->canManageFiles())
-            <button type="button" class="btn btn--primary" data-modal-open="upload-modal"><x-icon name="plus" /> Add {{ $types[$type] }}</button>
+            <div class="page-head__actions">
+                <button type="button" class="btn btn--primary" data-modal-open="upload-modal"><x-icon name="plus" /> Add {{ $types[$type] }}</button>
+            </div>
         @endif
     </div>
 
@@ -21,12 +23,12 @@
     <form method="GET" class="toolbar toolbar--filters" action="{{ route('contracts.index', $type) }}">
         <div class="search">
             <x-icon name="search" />
-            <input type="search" name="q" value="{{ $search }}" placeholder="Search by title, contractor or file name…">
+            <input type="search" name="q" value="{{ $search }}" placeholder="Search by contractor name or ID number…">
         </div>
         <select name="contractor" aria-label="Filter by contractor name">
             <option value="">All contractors</option>
-            @foreach ($contractors as $contractorName)
-                <option value="{{ $contractorName }}" @selected($contractor === $contractorName)>{{ $contractorName }}</option>
+            @foreach ($contractors as $contractorOption)
+                <option value="{{ $contractorOption->id }}" @selected($contractor === (string) $contractorOption->id)>{{ $contractorOption->contractor_label }}</option>
             @endforeach
         </select>
         <select name="year" aria-label="Filter by year">
@@ -51,8 +53,10 @@
     @if (auth()->user()->canManageFiles())
         @include('partials.upload-modal', [
             'action' => route('contracts.store', $type),
+            'modalTitle' => config('sed.contract_upload_titles')[$type] ?? 'Add File',
             'withContractFields' => true,
-            'contractors' => $contractors,
+            'serviceContractors' => $serviceContractors,
+            'positions' => $positions,
         ])
     @endif
 @endpush
