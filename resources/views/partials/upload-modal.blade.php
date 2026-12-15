@@ -1,6 +1,7 @@
-{{-- Expects $action and optional $modalTitle, $withContractFields, $serviceContractors, $positions --}}
+{{-- Expects $action and optional $modalTitle, $withContractFields, $withPpmpFields, $serviceContractors, $positions --}}
 @php
     $withContractFields = $withContractFields ?? false;
+    $withPpmpFields = $withPpmpFields ?? false;
     $modalTitle = $modalTitle ?? 'Add File';
 @endphp
 <div class="modal" id="upload-modal" hidden>
@@ -57,9 +58,21 @@
                 </div>
                 <p class="muted small">Pick the month and day on the calendar. The calendar only allows dates within the year above.</p>
             @endif
+            @if ($withPpmpFields)
+                <label class="field">
+                    <span>Title</span>
+                    <input type="text" name="title" maxlength="255" required placeholder="PPMP title" value="{{ old('title') }}">
+                </label>
+                <div class="form__row">
+                    <label class="field">
+                        <span>PPMP Year</span>
+                        <input type="number" name="year" min="1990" max="2100" required value="{{ old('year', now()->year) }}">
+                    </label>
+                </div>
+            @endif
             <label class="field">
-                <span>Files <small class="muted">(PDF, Word or Excel — up to {{ round(config('sed.max_upload_kilobytes') / 1024) }} MB each)</small></span>
-                <input type="file" name="files[]" multiple required accept=".pdf,.doc,.docx,.xls,.xlsx">
+                <span>{{ $withPpmpFields ? 'File' : 'Files' }} <small class="muted">(PDF, Word or Excel — up to {{ round(config('sed.max_upload_kilobytes') / 1024) }} MB each)</small></span>
+                <input type="file" name="files[]" @unless ($withPpmpFields) multiple @endunless required accept=".pdf,.doc,.docx,.xls,.xlsx">
             </label>
             <div class="modal__foot">
                 <button type="button" class="btn btn--ghost" data-modal-close>Cancel</button>

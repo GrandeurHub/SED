@@ -12,8 +12,9 @@
 
         <h3>Projects</h3>
         <ul>
-            <li>One Project Management page with a dropdown for the Division's projects (TSE-000-000, TSE-100-000, TSE-200-000 and TSE-300-000).</li>
+            <li>One Project Management page with a dropdown for the Division's projects. Administrators keep the list under <strong>Settings → Project Titles</strong>, where a project's code and title can be added or edited.</li>
             <li>Each project has tabs for <strong>Protocol, PPMP, Proposal, Reports</strong> and <strong>Legal</strong>, with a search bar.</li>
+            <li>On the <strong>PPMP</strong> tab every file is added with its own <em>Title</em> and <em>PPMP Year</em>, and the year is shown in the list.</li>
             <li>PDF, Word and Excel files can be previewed in the browser and downloaded. Administrators can add files; only a Super Administrator can delete them.</li>
             <li>People only see the projects a Super Administrator assigned to their account.</li>
         </ul>
@@ -21,8 +22,9 @@
         <h3>Contracts and RFPs</h3>
         <ul>
             <li>Two tabs: <strong>Contract</strong> (SC Contract, scanned) and <strong>RFP</strong> (Request for Personnel).</li>
-            <li>The service contractor is chosen from the accounts that have an ID number and is shown as <em>ID number | Last name, First name</em>, together with the position, year and contract period (from and to dates inside the chosen year).</li>
+            <li>The service contractor is chosen from the accounts that have an ID number. The list shows the contractor's name and <em>ID Number</em> in separate columns, together with the position, year and contract period (from and to dates inside the chosen year).</li>
             <li>Search by contractor name or ID number, filter by contractor and year, and sort the list by clicking any column header.</li>
+            <li>Tick the files you want (or the box in the header to select all on the page) and press <strong>Download selected (ZIP)</strong> to get them in one file. <span class="badge badge--preview">Preview</span> is purple and <span class="badge badge--download">Download</span> is green.</li>
             <li>A User account only sees the contracts and RFPs filed under their own name.</li>
         </ul>
 
@@ -38,10 +40,10 @@
 
         <h3>Accounts</h3>
         <ul>
-            <li>A Super Administrator creates and edits accounts with first name, middle name, last name, ID number, email, role and the projects the account can open.</li>
+            <li>A Super Administrator creates and edits accounts with first name, middle name, last name, ID number, email, role and the projects the account can open. The list can be sorted by clicking the ID No., Name, Email, Role or Created header.</li>
             <li>Deleted accounts move to the <strong>Inactive List</strong>, where a Super Administrator or Administrator can restore them.</li>
             <li><strong>My Profile</strong> lets everyone change their photo, and shows their ID number and current position taken from their latest contract.</li>
-            <li><strong>Settings → Add Position</strong> keeps the list of positions used on contracts and RFPs.</li>
+            <li><strong>Settings</strong> has two pages: <strong>Add Position</strong>, the list of positions used on contracts and RFPs, and <strong>Project Titles</strong>, the code and title of each project.</li>
         </ul>
 
         <h3>Using the system</h3>
@@ -70,12 +72,15 @@
                 <tr><td>View, print and export inventory</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
                 <tr><td>Add and edit inventory, manage accountable names</td><td>Yes</td><td>Yes</td><td>No</td></tr>
                 <tr><td>Delete inventory records</td><td>Yes</td><td>No</td><td>No</td></tr>
-                <tr><td>Settings (positions)</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+                <tr><td>Settings (positions, project codes and titles)</td><td>Yes</td><td>Yes</td><td>No</td></tr>
                 <tr><td>Create, edit and delete accounts, assign projects</td><td>Yes</td><td>No</td><td>No</td></tr>
                 <tr><td>Restore accounts from the Inactive List</td><td>Yes</td><td>Yes</td><td>No</td></tr>
                 <tr><td>Change own profile photo</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
                 </tbody>
             </table>
         </div>
+
+        <hr class="about-divider">
+        <p class="about-developer"><strong>System Developer:</strong> Grandeur S. Cargamento</p>
     </div>
 @endsection

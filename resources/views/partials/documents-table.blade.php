@@ -2,6 +2,7 @@
 @php
     $mode = $mode ?? 'project';
     $canDelete = auth()->user()->isSuperAdmin();
+    $showYear = ($showYear ?? false) && $mode === 'project';
 @endphp
 @if ($documents->count())
     <div class="table-wrap">
@@ -17,6 +18,7 @@
                     <th><x-sortable column="period" label="Contract period" default="year" default-direction="desc" /></th>
                 @else
                     <th>File</th>
+                    @if ($showYear)<th>PPMP Year</th>@endif
                 @endif
                 @if ($mode === 'mixed')<th>Location</th>@endif
                 @if ($mode === 'contract')
@@ -51,6 +53,7 @@
                                 </div>
                             </div>
                         </td>
+                        @if ($showYear)<td class="nowrap">{{ $document->year ?? '—' }}</td>@endif
                     @endif
                     @if ($mode === 'mixed')
                         <td>{{ $document->location_label }}</td>

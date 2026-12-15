@@ -47,6 +47,7 @@ class AccessControlTest extends TestCase
 
         $this->actingAs($admin)
             ->post('/projects/TSE-100-000/ppmp/files', [
+                'title' => 'PPMP 2026', 'year' => 2026,
                 'files' => [UploadedFile::fake()->create('ppmp.pdf', 10, 'application/pdf')],
             ])
             ->assertRedirect();
@@ -486,7 +487,8 @@ class AccessControlTest extends TestCase
 
         // An Administrator can only add files to the projects they were given.
         $this->actingAs($admin)->post('/projects/TSE-200-000/ppmp/files', [
-            'files' => [UploadedFile::fake()->create('ppmp.pdf', 10, 'application/pdf')],
+            'title' => 'PPMP 2026', 'year' => 2026,
+                'files' => [UploadedFile::fake()->create('ppmp.pdf', 10, 'application/pdf')],
         ])->assertForbidden();
 
         // Files of a project that was not assigned cannot be opened either.
@@ -687,5 +689,74 @@ class AccessControlTest extends TestCase
 
         $this->actingAs($ana)->post('/contracts/rfp/download', ['ids' => [$others->id]])->assertSessionHasErrors('ids');
         $this->actingAs($admin)->post('/contracts/contract/download', ['ids' => [$first->id]])->assertSessionHasErrors('ids');
+    }
+
+    public function test_project_code_can_be_edited_and_files_and_access_follow_it(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $this->grantProjects($admin, ['TSE-300-000']);
+        $this->actingAs($admin)->post('/projects/TSE-300-000/protocol/files', [
+            'files' => [UploadedFile::fake()->create('plan.pdf', 10, 'application/pdf')],
+        ])->assertSessionHasNoErrors();
+
+        $project = \App\Models\Project::where('code', 'TSE-300-000')->firstOrFail();
+
+        // A code that is taken or badly written is refused.
+        $this->actingAs($admin)->put('/settings/projects/'.$project->id, ['code' => 'TSE-100-000', 'title' => 'x'])->assertSessionHasErrors('code');
+        $this->actingAs($admin)->put('/settings/projects/'.$project->id, ['code' => 'no spaces', 'title' => 'x'])->assertSessionHasErrors('code');
+
+        $this->actingAs($admin)->put('/settings/projects/'.$project->id, ['code' => 'tse-350-000', 'title' => 'Policy Research'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('projects', ['code' => 'TSE-350-000', 'title' => 'Policy Research']);
+        $this->assertDatabaseMissing('projects', ['code' => 'TSE-300-000']);
+        $this->assertDatabaseHas('documents', ['project_code' => 'TSE-350-000', 'original_name' => 'plan.pdf']);
+        $this->assertDatabaseMissing('documents', ['project_code' => 'TSE-300-000']);
+        $this->assertDatabaseHas('user_projects', ['user_id' => $admin->id, 'project_code' => 'TSE-350-000']);
+
+        // The new code opens, the old one is gone.
+        $this->actingAs($admin)->get('/projects/TSE-350-000/protocol')->assertOk()->assertSee('plan');
+        $this->actingAs($admin)->get('/projects/TSE-300-000/protocol')->assertNotFound();
+    }
+
+    public function test_ppmp_files_need_a_title_and_a_year(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $this->grantProjects($admin, ['TSE-100-000']);
+        $file = fn () => [UploadedFile::fake()->create('ppmp.pdf', 10, 'application/pdf')];
+
+        $this->actingAs($admin)->post('/projects/TSE-100-000/ppmp/files', ['files' => $file()])
+            ->assertSessionHasErrors(['title', 'year']);
+        $this->actingAs($admin)->post('/projects/TSE-100-000/ppmp/files', ['title' => 'PPMP', 'year' => 1800, 'files' => $file()])
+            ->assertSessionHasErrors('year');
+
+        $this->actingAs($admin)->post('/projects/TSE-100-000/ppmp/files', ['title' => 'Annual PPMP', 'year' => 2027, 'files' => $file()])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('documents', ['project_code' => 'TSE-100-000', 'category' => 'ppmp', 'title' => 'Annual PPMP', 'year' => 2027]);
+
+        // The form shows Title and PPMP Year before the file, and the list shows the year; other tabs stay as they were.
+        $this->actingAs($admin)->get('/projects/TSE-100-000/ppmp')->assertOk()
+            ->assertSeeInOrder(['name="title"', 'name="year"', 'name="files[]"'], false)
+            ->assertSee('PPMP Year')
+            ->assertSee('Annual PPMP');
+        $this->actingAs($admin)->get('/projects/TSE-100-000/protocol')->assertOk()
+            ->assertDontSee('PPMP Year')
+            ->assertDontSee('name="title"', false);
+
+        // Other tabs do not ask for a title or a year.
+        $this->actingAs($admin)->post('/projects/TSE-100-000/protocol/files', ['files' => $file()])->assertSessionHasNoErrors();
+    }
+
+    public function test_about_page_names_the_system_developer(): void
+    {
+        $user = User::factory()->create(['role' => User::ROLE_USER]);
+
+        $this->actingAs($user)->get('/about')->assertOk()
+            ->assertSee('System Developer:')
+            ->assertSee('Grandeur S. Cargamento')
+            ->assertSee('Project Titles')
+            ->assertSee('Download selected (ZIP)');
     }
 }

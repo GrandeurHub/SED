@@ -536,3 +536,11 @@ a.stat--category.is-active:hover { background: var(--primary); }
 .project-list__code { flex: 0 0 150px; }
 .project-list__form { display: flex; flex: 1 1 auto; gap: 8px; align-items: center; min-width: 0; }
 .project-list__form input { flex: 1; min-width: 0; }
+
+.project-list__code-input { flex: 0 0 170px !important; font-weight: 600; }
+.project-list__files { flex: 0 0 70px; text-align: right; white-space: nowrap; }
+
+.about-divider { border: 0; border-top: 1px solid var(--border); margin: 28px 0 14px; }
+.about-developer { margin: 0; }
+.badge--preview { background: #7c3aed; color: #fff; }
+.badge--download { background: #16a34a; color: #fff; }

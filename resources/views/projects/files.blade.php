@@ -30,20 +30,24 @@
     <form method="GET" class="toolbar" action="{{ route('projects.files', [$code, $category]) }}">
         <div class="search">
             <x-icon name="search" />
-            <input type="search" name="q" value="{{ $search }}" placeholder="Search by title or file name…">
+            <input type="search" name="q" value="{{ $search }}" placeholder="{{ $category === 'ppmp' ? 'Search by title, year or file name…' : 'Search by title or file name…' }}">
         </div>
         <button class="btn btn--primary" type="submit">Apply</button>
         @if ($search !== '')<a class="btn btn--ghost" href="{{ route('projects.files', [$code, $category]) }}">Reset</a>@endif
     </form>
 
     <div class="card card--flush">
-        @include('partials.documents-table', ['documents' => $documents, 'mode' => 'project'])
+        @include('partials.documents-table', ['documents' => $documents, 'mode' => 'project', 'showYear' => $category === 'ppmp'])
     </div>
     {{ $documents->links() }}
 @endsection
 
 @push('modals')
     @if (auth()->user()->canManageFiles())
-        @include('partials.upload-modal', ['action' => route('projects.files.store', [$code, $category])])
+        @include('partials.upload-modal', [
+            'action' => route('projects.files.store', [$code, $category]),
+            'modalTitle' => $category === 'ppmp' ? 'Add PPMP' : 'Add File',
+            'withPpmpFields' => $category === 'ppmp',
+        ])
     @endif
 @endpush

@@ -66,7 +66,8 @@ class ProjectController extends Controller
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($inner) use ($search) {
                     $inner->where('title', 'like', "%{$search}%")
-                        ->orWhere('original_name', 'like', "%{$search}%");
+                        ->orWhere('original_name', 'like', "%{$search}%")
+                        ->orWhere('year', 'like', "%{$search}%");
                 });
             })
             ->orderBy($sort, $direction)
@@ -89,8 +90,13 @@ class ProjectController extends Controller
         $this->ensureAccess($request, $code);
         $this->ensureCategory($category);
 
+        // A PPMP is filed one at a time, each with its own title and year.
+        $isPpmp = $category === 'ppmp';
+
         $request->validate([
-            'files' => ['required', 'array', 'min:1'],
+            'title' => [$isPpmp ? 'required' : 'nullable', 'string', 'max:255'],
+            'year' => [$isPpmp ? 'required' : 'nullable', 'integer', 'between:1990,2100'],
+            'files' => ['required', 'array', 'min:1', $isPpmp ? 'max:1' : 'max:100'],
             'files.*' => [
                 'file',
                 'mimes:'.implode(',', config('sed.allowed_extensions')),
@@ -101,11 +107,13 @@ class ProjectController extends Controller
         $files = $request->file('files');
 
         foreach ($files as $file) {
-            $this->storage->store($file, [
+            $this->storage->store($file, array_filter([
                 'module' => Document::MODULE_PROJECT,
                 'project_code' => $code,
                 'category' => $category,
-            ]);
+                'title' => $isPpmp ? trim((string) $request->input('title')) : null,
+                'year' => $isPpmp ? (int) $request->input('year') : null,
+            ], fn ($value) => $value !== null));
         }
 
         return back()->with('status', count($files).' file(s) uploaded.');

@@ -5,7 +5,7 @@
     <div class="page-head">
         <div>
             <h1>Project Titles</h1>
-            <p class="muted">The code and title shown in Project Management. A title can be changed at any time; the project code stays the same so its files and account access are kept.</p>
+            <p class="muted">The code and title shown in Project Management. The code and the title of a project can both be edited. If you change a code, its files and the accounts that can open it move to the new code.</p>
         </div>
     </div>
 
@@ -25,16 +25,14 @@
                 @foreach ($projects as $project)
                     @php $inUse = $usage[$project->code] ?? 0; @endphp
                     <li>
-                        <div class="project-list__code">
-                            <strong>{{ $project->code }}</strong>
-                            <div class="muted small">{{ $inUse ? $inUse.' '.\Illuminate\Support\Str::plural('file', $inUse) : 'No files yet' }}</div>
-                        </div>
                         <form method="POST" action="{{ route('settings.projects.update', $project) }}" class="project-list__form">
                             @csrf
                             @method('PUT')
+                            <input type="text" name="code" maxlength="20" required value="{{ $project->code }}" class="project-list__code-input" aria-label="Code of {{ $project->code }}">
                             <input type="text" name="title" maxlength="255" required value="{{ $project->title }}" aria-label="Title of {{ $project->code }}">
                             <button type="submit" class="btn btn--ghost btn--sm"><x-icon name="edit" /> Save</button>
                         </form>
+                        <span class="muted small project-list__files">{{ $inUse ? $inUse.' '.\Illuminate\Support\Str::plural('file', $inUse) : 'No files yet' }}</span>
                     </li>
                 @endforeach
             </ul>
