@@ -9,6 +9,7 @@
             <thead>
             <tr>
                 @if ($mode === 'contract')
+                    <th class="col-check"><input type="checkbox" data-select-all aria-label="Select all files on this page"></th>
                     <th><x-sortable column="contractor" label="Service Contractor" default="year" default-direction="desc" /></th>
                     <th><x-sortable column="id" label="ID Number" default="year" default-direction="desc" /></th>
                     <th><x-sortable column="position" label="Position" default="year" default-direction="desc" /></th>
@@ -34,6 +35,7 @@
             @foreach ($documents as $document)
                 <tr>
                     @if ($mode === 'contract')
+                        <td class="col-check"><input type="checkbox" name="ids[]" value="{{ $document->id }}" form="zip-form" data-select-item aria-label="Select {{ $document->contractor_full_name }}, {{ $document->year }}"></td>
                         <td><strong>{{ $document->contractor_full_name }}</strong></td>
                         <td class="nowrap">{{ $document->contractor_id_number_label }}</td>
                         <td>{{ $document->position ?? '—' }}</td>
@@ -58,14 +60,14 @@
                     <td>{{ $document->uploader?->display_name ?? '—' }}</td>
                     <td>
                         <div class="actions">
-                            <button type="button" class="btn btn--ghost btn--sm" data-preview
+                            <button type="button" class="btn {{ $mode === 'contract' ? 'btn--preview' : 'btn--ghost' }} btn--sm" data-preview
                                     data-url="{{ route('documents.preview', $document) }}"
                                     data-download="{{ route('documents.download', $document) }}"
                                     data-name="{{ $document->original_name }}"
                                     data-ext="{{ $document->extension }}">
                                 <x-icon name="eye" /> Preview
                             </button>
-                            <a class="btn btn--ghost btn--sm" href="{{ route('documents.download', $document) }}"><x-icon name="download" /> Download</a>
+                            <a class="btn {{ $mode === 'contract' ? 'btn--download' : 'btn--ghost' }} btn--sm" href="{{ route('documents.download', $document) }}"><x-icon name="download" /> Download</a>
                             @if ($canDelete)
                                 <form method="POST" action="{{ route('documents.destroy', $document) }}" data-confirm="Delete “{{ $document->title }}”? This cannot be undone.">
                                     @csrf

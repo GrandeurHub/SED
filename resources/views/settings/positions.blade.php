@@ -9,6 +9,8 @@
         </div>
     </div>
 
+    @include('settings._tabs')
+
     <div class="card settings-card">
         <form method="POST" action="{{ route('settings.positions.store') }}" class="people-add">
             @csrf

@@ -10,6 +10,7 @@ use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\InventoryPersonController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\ProjectSettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -39,6 +40,7 @@ Route::middleware('auth')->group(function () {
     // Contracts
     Route::get('/contracts', fn () => redirect()->route('contracts.index', 'contract'));
     Route::get('/contracts/{type}', [ContractController::class, 'index'])->name('contracts.index');
+    Route::post('/contracts/{type}/download', [ContractController::class, 'download'])->name('contracts.download');
     Route::post('/contracts/{type}', [ContractController::class, 'store'])
         ->middleware('role:super_admin,admin')
         ->name('contracts.store');
@@ -74,6 +76,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/positions', [ContractPositionController::class, 'index'])->name('positions.index');
         Route::post('/positions', [ContractPositionController::class, 'store'])->name('positions.store');
         Route::delete('/positions/{contractPosition}', [ContractPositionController::class, 'destroy'])->name('positions.destroy');
+
+        Route::get('/projects', [ProjectSettingsController::class, 'index'])->name('projects.index');
+        Route::post('/projects', [ProjectSettingsController::class, 'store'])->name('projects.store');
+        Route::put('/projects/{project}', [ProjectSettingsController::class, 'update'])->name('projects.update');
     });
 
     // Inactive accounts: Administrators and Super Administrators can restore them

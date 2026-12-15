@@ -8,8 +8,10 @@ use App\Models\User;
 use App\Services\DocumentStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ContractController extends Controller
 {
@@ -144,6 +146,94 @@ class ContractController extends Controller
         }
 
         return back()->with('status', count($files).' file(s) uploaded.');
+    }
+
+    /**
+     * Download the ticked contracts or RFPs as one ZIP file. Only files this account is allowed to see are included.
+     */
+    public function download(Request $request, string $type): BinaryFileResponse|RedirectResponse
+    {
+        $this->ensureType($type);
+
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['integer'],
+        ], [
+            'ids.required' => 'Tick at least one file to download.',
+            'ids.min' => 'Tick at least one file to download.',
+        ]);
+
+        if (! class_exists(\ZipArchive::class)) {
+            return back()->withErrors(['ids' => 'ZIP downloads need the PHP "zip" extension. Enable extension=zip in php.ini and restart the server.']);
+        }
+
+        $documents = Document::query()
+            ->with('contractorUser')
+            ->where('module', Document::MODULE_CONTRACT)
+            ->where('category', $type)
+            ->whereIn('id', $validated['ids'])
+            ->visibleTo($request->user())
+            ->orderBy('contractor_name')
+            ->orderBy('year')
+            ->orderBy('id')
+            ->get();
+
+        $path = tempnam(sys_get_temp_dir(), 'sedzip');
+        $zip = new \ZipArchive();
+
+        if ($zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            return back()->withErrors(['ids' => 'The ZIP file could not be created.']);
+        }
+
+        $added = 0;
+        $used = [];
+
+        foreach ($documents as $document) {
+            if (! Storage::disk('local')->exists($document->path)) {
+                continue;
+            }
+
+            $zip->addFile(Storage::disk('local')->path($document->path), $this->zipEntryName($document, $used));
+            $added++;
+        }
+
+        $zip->close();
+
+        if ($added === 0) {
+            @unlink($path);
+
+            return back()->withErrors(['ids' => 'None of the selected files could be found.']);
+        }
+
+        $label = config('sed.contract_types')[$type] ?? $type;
+        $name = 'service-contractors-'.strtolower($label).'-'.now()->format('Y-m-d').'.zip';
+
+        return response()->download($path, $name, ['Content-Type' => 'application/zip'])->deleteFileAfterSend(true);
+    }
+
+    /**
+     * "21-0126 Borja, Zharen May Z. - 2026 - rfp.pdf". Adds (2), (3)… when two files would get the same name.
+     *
+     * @param  array<string, int>  $used
+     */
+    private function zipEntryName(Document $document, array &$used): string
+    {
+        $id = $document->contractor_id_number_label;
+        $prefix = $id === '—' ? '' : $id.' ';
+        $base = $prefix.$document->contractor_full_name.($document->year ? ' - '.$document->year : '').' - '.$document->original_name;
+        $base = trim((string) preg_replace('#[\\\\/:*?"<>|\x00-\x1f]+#', '', $base));
+
+        $key = mb_strtolower($base);
+        $used[$key] = ($used[$key] ?? 0) + 1;
+
+        if ($used[$key] === 1) {
+            return $base;
+        }
+
+        $extension = pathinfo($base, PATHINFO_EXTENSION);
+        $stem = $extension === '' ? $base : substr($base, 0, -(strlen($extension) + 1));
+
+        return $stem.' ('.$used[$key].')'.($extension === '' ? '' : '.'.$extension);
     }
 
     private function ensureType(string $type): void

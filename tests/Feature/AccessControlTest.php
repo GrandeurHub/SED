@@ -363,16 +363,19 @@ class AccessControlTest extends TestCase
             'contractor_name' => 'Borja, Zharen May Z.', 'position' => 'Research Assistant',
         ]);
 
-        // The list shows the contractor in bold as "ID | Name" and has no File column.
+        // The list shows the contractor name in bold, the ID number in its own column, and has no File column.
         $this->actingAs($admin)->get('/contracts/rfp')->assertOk()
-            ->assertSee('<strong>21-0126 | Borja, Zharen May Z.</strong>', false)
+            ->assertSee('<strong>Borja, Zharen May Z.</strong>', false)
+            ->assertSee('<td class="nowrap">21-0126</td>', false)
+            ->assertSee('ID Number')
             ->assertDontSee('<th>File</th>', false)
             ->assertDontSee('<th>ID No.</th>', false);
 
         // The contractor filter and search both work with the account.
-        $this->actingAs($admin)->get('/contracts/rfp?contractor='.$contractor->id)->assertOk()->assertSee('21-0126 | Borja');
-        $this->actingAs($admin)->get('/contracts/rfp?q=21-0126')->assertOk()->assertSee('21-0126 | Borja');
-        $this->actingAs($admin)->get('/contracts/rfp?q=Nobody')->assertOk()->assertDontSee('21-0126 | Borja');
+        $row = '<td class="nowrap">21-0126</td>';
+        $this->actingAs($admin)->get('/contracts/rfp?contractor='.$contractor->id)->assertOk()->assertSee($row, false);
+        $this->actingAs($admin)->get('/contracts/rfp?q=21-0126')->assertOk()->assertSee($row, false);
+        $this->actingAs($admin)->get('/contracts/rfp?q=Nobody')->assertOk()->assertDontSee($row, false);
 
         // The upload form shows the heading for its tab.
         $this->actingAs($admin)->get('/contracts/contract')->assertOk()->assertSee('Add SC Contract (Scanned)');
@@ -576,5 +579,113 @@ class AccessControlTest extends TestCase
             ->assertSeeInOrder(['Charlie, Test', 'Bravo, Test', 'Alpha, Test']);
         $this->actingAs($admin)->get('/contracts/rfp?sort=id&direction=asc')->assertOk()
             ->assertSeeInOrder(['ID-Alpha', 'ID-Bravo', 'ID-Charlie']);
+    }
+
+    public function test_service_contract_buttons_are_purple_and_green(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $contractor = User::factory()->create(['first_name' => 'Ana', 'last_name' => 'Reyes', 'id_number' => '22-0001']);
+        $this->contractFor($contractor);
+
+        $this->actingAs($admin)->get('/contracts/rfp')->assertOk()
+            ->assertSee('btn btn--preview btn--sm', false)
+            ->assertSee('btn btn--download btn--sm', false)
+            ->assertSee('data-select-all', false)
+            ->assertSee('data-select-item', false);
+    }
+
+    public function test_project_titles_can_be_added_and_edited_in_settings(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $member = User::factory()->create(['role' => User::ROLE_USER]);
+
+        $this->actingAs($member)->get('/settings/projects')->assertForbidden();
+        $this->actingAs($member)->post('/settings/projects', ['code' => 'TSE-400-000', 'title' => 'New'])->assertForbidden();
+
+        $this->actingAs($admin)->get('/settings/projects')->assertOk()
+            ->assertSee('Statistical Series on the Rice Economy');
+
+        // Save a new project, its code is stored in capitals and must be unique.
+        $this->actingAs($admin)->post('/settings/projects', ['code' => 'tse-400-000', 'title' => '  Farm   Mechanization  '])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('projects', ['code' => 'TSE-400-000', 'title' => 'Farm Mechanization']);
+        $this->actingAs($admin)->post('/settings/projects', ['code' => 'TSE-400-000', 'title' => 'Again'])->assertSessionHasErrors('code');
+        $this->actingAs($admin)->post('/settings/projects', ['code' => 'bad code!', 'title' => 'x'])->assertSessionHasErrors('code');
+
+        // Edit the title: Project Management uses it straight away and the code stays the same.
+        $project = \App\Models\Project::where('code', 'TSE-400-000')->firstOrFail();
+        $this->actingAs($admin)->put('/settings/projects/'.$project->id, ['title' => 'Farm Mechanization and Postharvest'])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put('/settings/projects/'.$project->id, ['title' => ''])->assertSessionHasErrors('title');
+
+        $this->grantProjects($admin, ['TSE-400-000']);
+        $this->actingAs($admin)->get('/projects/TSE-400-000/protocol')->assertOk()
+            ->assertSee('TSE-400-000 | Farm Mechanization and Postharvest', false);
+    }
+
+    public function test_account_management_can_be_sorted_by_the_headers(): void
+    {
+        $super = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN, 'first_name' => 'Mid', 'last_name' => 'Mmm', 'email' => 'mmm@example.com']);
+        User::factory()->create(['role' => User::ROLE_USER, 'first_name' => 'Al', 'last_name' => 'Aaa', 'email' => 'zzz@example.com', 'id_number' => '20-0002']);
+        User::factory()->create(['role' => User::ROLE_ADMIN, 'first_name' => 'Zed', 'last_name' => 'Zzz', 'email' => 'aaa@example.com', 'id_number' => '20-0001']);
+
+        $this->actingAs($super)->get('/accounts')->assertOk()
+            ->assertSee('sort=email', false)
+            ->assertSeeInOrder(['Al Aaa', 'Mid Mmm', 'Zed Zzz']);
+        $this->actingAs($super)->get('/accounts?sort=name&direction=desc')->assertOk()
+            ->assertSeeInOrder(['Zed Zzz', 'Mid Mmm', 'Al Aaa']);
+        $this->actingAs($super)->get('/accounts?sort=email&direction=asc')->assertOk()
+            ->assertSeeInOrder(['aaa@example.com', 'mmm@example.com', 'zzz@example.com']);
+        $this->actingAs($super)->get('/accounts?sort=id&direction=asc')->assertOk()
+            ->assertSeeInOrder(['20-0001', '20-0002']);
+        $this->actingAs($super)->get('/accounts?sort=role&direction=asc')->assertOk()
+            ->assertSeeInOrder(['Super Administrator', 'Administrator', 'User']);
+    }
+
+    public function test_selected_contracts_download_as_a_zip(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $ana = User::factory()->create(['role' => User::ROLE_USER, 'first_name' => 'Ana', 'last_name' => 'Reyes', 'id_number' => '22-0001']);
+        $ben = User::factory()->create(['role' => User::ROLE_USER, 'first_name' => 'Ben', 'last_name' => 'Cruz', 'id_number' => '22-0002']);
+
+        $first = $this->contractFor($ana);
+        $second = $this->contractFor($ana, ['path' => 'documents/contract/second.pdf']);
+        Storage::disk('local')->put('documents/contract/second.pdf', 'pdf2');
+        $others = $this->contractFor($ben, ['path' => 'documents/contract/ben.pdf', 'original_name' => 'ben.pdf']);
+        Storage::disk('local')->put('documents/contract/ben.pdf', 'pdf3');
+
+        // Nothing ticked is refused.
+        $this->actingAs($admin)->post('/contracts/rfp/download', [])->assertSessionHasErrors('ids');
+
+        // Two files with the same name from one contractor both end up in the ZIP.
+        $response = $this->actingAs($admin)->post('/contracts/rfp/download', ['ids' => [$first->id, $second->id, $others->id]]);
+        $response->assertOk()->assertHeader('content-type', 'application/zip');
+
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($response->baseResponse->getFile()->getPathname()));
+        $names = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $names[] = $zip->getNameIndex($i);
+        }
+        $zip->close();
+        sort($names);
+
+        $this->assertSame([
+            '22-0001 Reyes, Ana - 2026 - scan (2).pdf',
+            '22-0001 Reyes, Ana - 2026 - scan.pdf',
+            '22-0002 Cruz, Ben - 2026 - ben.pdf',
+        ], $names);
+
+        // A plain User can only get their own files, and files of another tab are left out.
+        $ownOnly = $this->actingAs($ana)->post('/contracts/rfp/download', ['ids' => [$first->id, $others->id]]);
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($ownOnly->baseResponse->getFile()->getPathname()));
+        $this->assertSame(1, $zip->numFiles);
+        $zip->close();
+
+        $this->actingAs($ana)->post('/contracts/rfp/download', ['ids' => [$others->id]])->assertSessionHasErrors('ids');
+        $this->actingAs($admin)->post('/contracts/contract/download', ['ids' => [$first->id]])->assertSessionHasErrors('ids');
     }
 }

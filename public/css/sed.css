@@ -511,3 +511,28 @@ a.stat--category.is-active:hover { background: var(--primary); }
 .profile__details { display: flex; gap: 32px; flex-wrap: wrap; margin: 18px 0 4px; padding: 14px 16px; border-radius: 12px; background: var(--surface-2); }
 .profile__details dt { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
 .profile__details dd { margin: 2px 0 0; font-weight: 700; font-size: 1.05rem; }
+
+/* ---------- Service contract actions: Preview (purple) and Download (green) ---------- */
+.btn--preview { background: #7c3aed; color: #fff; }
+.btn--preview:hover { background: #6d28d9; }
+.btn--download { background: #16a34a; color: #fff; }
+.btn--download:hover { background: #15803d; }
+.btn--download:disabled { opacity: .5; cursor: not-allowed; }
+.btn--download:disabled:hover { background: #16a34a; }
+[data-theme="dark"] .btn--preview { background: #6d28d9; }
+[data-theme="dark"] .btn--preview:hover { background: #7c3aed; }
+[data-theme="dark"] .btn--download { background: #15803d; }
+[data-theme="dark"] .btn--download:hover { background: #16a34a; }
+
+/* ---------- Select contracts and download them as a ZIP ---------- */
+.selection-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 10px; }
+.selection-bar.has-selection [data-selected-count] { color: var(--text); font-weight: 600; }
+.table th.col-check, .table td.col-check { width: 1%; padding-right: 0; }
+.col-check input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+
+/* ---------- Settings › Project Titles ---------- */
+.project-add input[name="code"] { flex: 0 1 220px; }
+.project-list li { align-items: center; }
+.project-list__code { flex: 0 0 150px; }
+.project-list__form { display: flex; flex: 1 1 auto; gap: 8px; align-items: center; min-width: 0; }
+.project-list__form input { flex: 1; min-width: 0; }

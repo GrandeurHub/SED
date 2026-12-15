@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Document;
+use App\Models\Project;
 use App\Models\User;
 use App\Services\AvatarStorage;
 use Illuminate\Support\Arr;
@@ -18,11 +19,39 @@ class AccountController extends Controller
     {
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $sort = (string) $request->query('sort', '');
+        $direction = $request->query('direction') === 'desc' ? 'desc' : 'asc';
+
+        $users = User::query()->with('projectAccess');
+
+        // The list can be sorted by clicking the column headers. Without one it is A–Z by last name.
+        switch ($sort) {
+            case 'id':
+                // Accounts without an ID number always stay at the bottom.
+                $users->orderByRaw("CASE WHEN id_number IS NULL OR id_number = '' THEN 1 ELSE 0 END")
+                    ->orderByRaw('LOWER(id_number) '.$direction);
+                break;
+            case 'email':
+                $users->orderByRaw('LOWER(email) '.$direction);
+                break;
+            case 'role':
+                $users->orderByRaw("CASE role WHEN 'super_admin' THEN 1 WHEN 'admin' THEN 2 ELSE 3 END ".$direction);
+                break;
+            case 'created':
+                $users->orderBy('created_at', $direction);
+                break;
+            default:
+                $users->orderByRaw('LOWER(last_name) '.$direction)->orderByRaw('LOWER(first_name) '.$direction);
+        }
+
+        $users->orderByRaw('LOWER(last_name)')->orderByRaw('LOWER(first_name)')->orderBy('name');
+
         return view('accounts.index', [
-            'users' => User::query()->with('projectAccess')->orderByRaw('LOWER(last_name)')->orderByRaw('LOWER(first_name)')->orderBy('name')->get(),
+            'users' => $users->get(),
             'roles' => User::ROLES,
+            'projectTitles' => Project::titles(),
         ]);
     }
 
@@ -156,7 +185,7 @@ class AccountController extends Controller
     {
         return [
             'projects' => ['nullable', 'array'],
-            'projects.*' => ['string', Rule::in(array_keys(config('sed.projects')))],
+            'projects.*' => ['string', Rule::in(array_keys(Project::titles()))],
         ];
     }
 

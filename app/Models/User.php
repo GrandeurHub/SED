@@ -123,7 +123,7 @@ class User extends Authenticatable
      */
     public function accessibleProjectCodes(): array
     {
-        $all = array_keys(config('sed.projects'));
+        $all = array_keys(Project::titles());
 
         if ($this->isSuperAdmin()) {
             return $all;
@@ -141,7 +141,7 @@ class User extends Authenticatable
      */
     public function accessibleProjects(): array
     {
-        return array_intersect_key(config('sed.projects'), array_flip($this->accessibleProjectCodes()));
+        return array_intersect_key(Project::titles(), array_flip($this->accessibleProjectCodes()));
     }
 
     public function canAccessProject(string $code): bool

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Document;
+use App\Models\Project;
 use App\Services\DocumentStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -112,7 +113,7 @@ class ProjectController extends Controller
 
     private function ensureProject(string $code): void
     {
-        abort_unless(array_key_exists($code, config('sed.projects')), 404);
+        abort_unless(Project::query()->where('code', $code)->exists(), 404);
     }
 
     private function ensureAccess(Request $request, string $code): void

@@ -45,6 +45,14 @@
         @endif
     </form>
 
+    @if ($documents->count())
+        <form id="zip-form" method="POST" action="{{ route('contracts.download', $type) }}" class="selection-bar" data-zip-form>
+            @csrf
+            <span class="muted small" data-selected-count>Tick the files you want, or use the top checkbox to select all on this page.</span>
+            <button type="submit" class="btn btn--download btn--sm" data-zip-button disabled><x-icon name="download" /> Download selected (ZIP)</button>
+        </form>
+    @endif
+
     <div class="card card--flush">
         @include('partials.documents-table', ['documents' => $documents, 'mode' => 'contract'])
     </div>

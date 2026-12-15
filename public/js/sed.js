@@ -486,4 +486,35 @@
 
         if (event.target.closest('[data-modal-close]')) { closeModals(); }
     });
+
+    /* ---------- Select files and download them as a ZIP ---------- */
+    document.querySelectorAll('[data-zip-form]').forEach((form) => {
+        const items = () => Array.from(document.querySelectorAll('[data-select-item]'));
+        const all = document.querySelector('[data-select-all]');
+        const button = form.querySelector('[data-zip-button]');
+        const label = form.querySelector('[data-selected-count]');
+        const idleText = label ? label.textContent : '';
+
+        const sync = () => {
+            const boxes = items();
+            const checked = boxes.filter((box) => box.checked).length;
+
+            if (button) { button.disabled = checked === 0; }
+            form.classList.toggle('has-selection', checked > 0);
+            if (label) { label.textContent = checked === 0 ? idleText : checked + ' of ' + boxes.length + ' file(s) selected'; }
+            if (all) {
+                all.checked = boxes.length > 0 && checked === boxes.length;
+                all.indeterminate = checked > 0 && checked < boxes.length;
+            }
+        };
+
+        if (all) {
+            all.addEventListener('change', () => {
+                items().forEach((box) => { box.checked = all.checked; });
+                sync();
+            });
+        }
+        items().forEach((box) => box.addEventListener('change', sync));
+        sync();
+    });
 })();

@@ -15,7 +15,17 @@
     <div class="card card--flush">
         <div class="table-wrap">
             <table class="table">
-                <thead><tr><th>ID No.</th><th>Name</th><th>Email</th><th>Role</th><th>Projects</th><th>Created</th><th class="text-right">Actions</th></tr></thead>
+                <thead>
+                    <tr>
+                        <th><x-sortable column="id" label="ID No." default="name" default-direction="asc" /></th>
+                        <th><x-sortable column="name" label="Name" default="name" default-direction="asc" /></th>
+                        <th><x-sortable column="email" label="Email" default="name" default-direction="asc" /></th>
+                        <th><x-sortable column="role" label="Role" default="name" default-direction="asc" /></th>
+                        <th>Projects</th>
+                        <th><x-sortable column="created" label="Created" default="name" default-direction="asc" /></th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
                 <tbody>
                 @foreach ($users as $user)
                     <tr>
@@ -28,7 +38,7 @@
                                 <span class="muted small">All projects</span>
                             @else
                                 @php $assigned = $user->projectAccess->pluck('project_code')->all(); @endphp
-                                @forelse (array_keys(config('sed.projects')) as $projectCode)
+                                @forelse (array_keys($projectTitles) as $projectCode)
                                     @if (in_array($projectCode, $assigned, true))<span class="badge badge--project">{{ $projectCode }}</span>@endif
                                 @empty
                                 @endforelse
@@ -92,7 +102,7 @@
                 <fieldset class="project-access" data-project-access>
                     <legend>Project access</legend>
                     <p class="muted small">Choose the projects this account can open. Super Administrators can always open every project.</p>
-                    @foreach (config('sed.projects') as $projectCode => $projectName)
+                    @foreach ($projectTitles as $projectCode => $projectName)
                         <label class="check"><input type="checkbox" name="projects[]" value="{{ $projectCode }}"> <span>{{ $projectCode }} | {{ $projectName }}</span></label>
                     @endforeach
                 </fieldset>
