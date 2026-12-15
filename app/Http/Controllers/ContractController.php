@@ -25,12 +25,17 @@ class ContractController extends Controller
         $contractor = (string) $request->query('contractor', '');
         $year = (string) $request->query('year', '');
 
+        $user = $request->user();
+        $ownOnly = $user->seesOnlyOwnContracts();
+
+        // A plain User only sees the contracts filed under their own account.
         $base = Document::query()
             ->where('module', Document::MODULE_CONTRACT)
-            ->where('category', $type);
+            ->where('category', $type)
+            ->when($ownOnly, fn ($query) => $query->where('contractor_user_id', $user->id));
 
         // Filter list: the accounts that have files in this tab.
-        $contractorIds = (clone $base)->whereNotNull('contractor_user_id')->distinct()->pluck('contractor_user_id');
+        $contractorIds = $ownOnly ? [] : (clone $base)->whereNotNull('contractor_user_id')->distinct()->pluck('contractor_user_id');
         $contractors = User::withTrashed()->whereIn('id', $contractorIds)
             ->orderByRaw('LOWER(last_name)')->orderByRaw('LOWER(first_name)')->get();
         $years = (clone $base)->whereNotNull('year')->distinct()->orderByDesc('year')->pluck('year');
@@ -50,11 +55,34 @@ class ContractController extends Controller
                         });
                 });
             })
-            ->when($contractor !== '', fn ($query) => $query->where('contractor_user_id', (int) $contractor))
-            ->when($year !== '', fn ($query) => $query->where('year', (int) $year))
-            ->orderByDesc('year')
+            ->when($contractor !== '' && ! $ownOnly, fn ($query) => $query->where('contractor_user_id', (int) $contractor))
+            ->when($year !== '', fn ($query) => $query->where('year', (int) $year));
+
+        // The list can be sorted by clicking the column headers.
+        $sortColumns = [
+            'contractor' => 'contractor_name',
+            'id' => 'contractor_id_number',
+            'position' => 'position',
+            'year' => 'year',
+            'period' => 'period_from',
+            'size' => 'size',
+            'added' => 'created_at',
+        ];
+        $sort = (string) $request->query('sort', '');
+        $direction = $request->query('direction') === 'desc' ? 'desc' : 'asc';
+
+        if ($sort === 'by') {
+            $documents->orderBy(User::withTrashed()->select('name')->whereColumn('users.id', 'documents.uploaded_by'), $direction);
+        } elseif (array_key_exists($sort, $sortColumns)) {
+            $documents->orderBy($sortColumns[$sort], $direction);
+        } else {
+            $documents->orderByDesc('year');
+        }
+
+        $documents = $documents
             ->orderBy('contractor_name')
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate(12)
             ->withQueryString();
 
@@ -63,6 +91,7 @@ class ContractController extends Controller
             'types' => config('sed.contract_types'),
             'documents' => $documents,
             'contractors' => $contractors,
+            'canFilterContractor' => ! $ownOnly,
             // Only accounts with an ID number can be chosen as service contractors.
             'serviceContractors' => User::query()->contractors()->get(),
             'positions' => ContractPosition::names(),

@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -107,6 +108,66 @@ class User extends Authenticatable
     public function getContractorLabelAttribute(): string
     {
         return filled($this->id_number) ? $this->id_number.' | '.$this->contractor_name : $this->contractor_name;
+    }
+
+    public function projectAccess(): HasMany
+    {
+        return $this->hasMany(UserProject::class);
+    }
+
+    /**
+     * Project codes this account can open, in the order of the project list.
+     * Super Administrators can open every project.
+     *
+     * @return array<int, string>
+     */
+    public function accessibleProjectCodes(): array
+    {
+        $all = array_keys(config('sed.projects'));
+
+        if ($this->isSuperAdmin()) {
+            return $all;
+        }
+
+        $assigned = $this->projectAccess()->pluck('project_code')->all();
+
+        return array_values(array_intersect($all, $assigned));
+    }
+
+    /**
+     * Project code => name for the projects this account can open.
+     *
+     * @return array<string, string>
+     */
+    public function accessibleProjects(): array
+    {
+        return array_intersect_key(config('sed.projects'), array_flip($this->accessibleProjectCodes()));
+    }
+
+    public function canAccessProject(string $code): bool
+    {
+        return in_array($code, $this->accessibleProjectCodes(), true);
+    }
+
+    /** A plain User only sees the contracts and RFPs filed under their own account. */
+    public function seesOnlyOwnContracts(): bool
+    {
+        return $this->role === self::ROLE_USER;
+    }
+
+    /**
+     * The most recent contract of this account (the latest SC Contract, or the latest RFP when there is none).
+     */
+    public function lastContract(): ?Document
+    {
+        $query = Document::query()
+            ->where('module', Document::MODULE_CONTRACT)
+            ->where('contractor_user_id', $this->id)
+            ->orderByDesc('period_to')
+            ->orderByDesc('year')
+            ->orderByDesc('id');
+
+        return (clone $query)->where('category', 'contract')->first() ?? $query->first();
     }
 
     public function isSuperAdmin(): bool

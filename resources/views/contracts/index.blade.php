@@ -5,7 +5,7 @@
     <div class="page-head">
         <div>
             <h1>Service Contractors</h1>
-            <p class="muted">Contracts and RFPs of the Division's service contractors.</p>
+            <p class="muted">{{ auth()->user()->seesOnlyOwnContracts() ? 'Your own contracts and RFPs.' : "Contracts and RFPs of the Division's service contractors." }}</p>
         </div>
         @if (auth()->user()->canManageFiles())
             <div class="page-head__actions">
@@ -25,12 +25,14 @@
             <x-icon name="search" />
             <input type="search" name="q" value="{{ $search }}" placeholder="Search by contractor name or ID number…">
         </div>
-        <select name="contractor" aria-label="Filter by contractor name">
-            <option value="">All contractors</option>
-            @foreach ($contractors as $contractorOption)
-                <option value="{{ $contractorOption->id }}" @selected($contractor === (string) $contractorOption->id)>{{ $contractorOption->contractor_label }}</option>
-            @endforeach
-        </select>
+        @if ($canFilterContractor)
+            <select name="contractor" aria-label="Filter by contractor name">
+                <option value="">All contractors</option>
+                @foreach ($contractors as $contractorOption)
+                    <option value="{{ $contractorOption->id }}" @selected($contractor === (string) $contractorOption->id)>{{ $contractorOption->contractor_label }}</option>
+                @endforeach
+            </select>
+        @endif
         <select name="year" aria-label="Filter by year">
             <option value="">All years</option>
             @foreach ($years as $yearOption)

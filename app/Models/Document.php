@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -36,6 +37,45 @@ class Document extends Model
             'period_from' => 'date',
             'period_to' => 'date',
         ];
+    }
+
+    /**
+     * Only the files this account is allowed to see: project files of its assigned projects, and contracts
+     * (a plain User only sees contracts filed under their own account).
+     *
+     * @param  Builder<Document>  $query
+     */
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        if ($user->isSuperAdmin()) {
+            return;
+        }
+
+        $query->where(function ($outer) use ($user) {
+            $outer->where(function ($projects) use ($user) {
+                $projects->where('module', self::MODULE_PROJECT)
+                    ->whereIn('project_code', $user->accessibleProjectCodes());
+            })->orWhere(function ($contracts) use ($user) {
+                $contracts->where('module', self::MODULE_CONTRACT);
+
+                if ($user->seesOnlyOwnContracts()) {
+                    $contracts->where('contractor_user_id', $user->id);
+                }
+            });
+        });
+    }
+
+    public function canBeViewedBy(User $user): bool
+    {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        if ($this->module === self::MODULE_PROJECT) {
+            return $user->canAccessProject((string) $this->project_code);
+        }
+
+        return ! $user->seesOnlyOwnContracts() || (int) $this->contractor_user_id === (int) $user->id;
     }
 
     public function getPeriodLabelAttribute(): string

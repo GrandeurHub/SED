@@ -204,13 +204,34 @@
             if (Array.isArray(record.components)) {
                 record.components.forEach((component) => addComponent(form, component.name, component.accountable));
             }
+            if (Array.isArray(record.projects)) {
+                form.querySelectorAll('input[name="projects[]"]').forEach((box) => { box.checked = record.projects.includes(box.value); });
+            }
         } else {
             form.action = form.dataset.storeUrl;
             methodInput.disabled = true;
             title.textContent = form.dataset.createTitle;
         }
         syncComponentSection(form);
+        syncProjectAccess(form);
     };
+
+    /* ---------- Account form: project access applies to Administrators and Users only ---------- */
+    const syncProjectAccess = (form) => {
+        const section = form.querySelector('[data-project-access]');
+        const role = form.elements.role;
+        if (!section || !role) { return; }
+        const everything = role.value === 'super_admin';
+        section.hidden = everything;
+        section.querySelectorAll('input').forEach((input) => { input.disabled = everything; });
+    };
+
+    document.querySelectorAll('form[data-resource-form]').forEach((form) => {
+        if (form.querySelector('[data-project-access]') && form.elements.role) {
+            form.elements.role.addEventListener('change', () => syncProjectAccess(form));
+            syncProjectAccess(form);
+        }
+    });
 
     /* ---------- IT Equipment sets: parts that can be assigned to other people ---------- */
     let componentCounter = 0;

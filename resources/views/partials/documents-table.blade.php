@@ -9,14 +9,24 @@
             <thead>
             <tr>
                 @if ($mode === 'contract')
-                    <th>Service Contractor</th><th>ID Number</th><th>Position</th><th>Year</th><th>Contract period</th>
+                    <th><x-sortable column="contractor" label="Service Contractor" default="year" default-direction="desc" /></th>
+                    <th><x-sortable column="id" label="ID Number" default="year" default-direction="desc" /></th>
+                    <th><x-sortable column="position" label="Position" default="year" default-direction="desc" /></th>
+                    <th><x-sortable column="year" label="Year" default="year" default-direction="desc" /></th>
+                    <th><x-sortable column="period" label="Contract period" default="year" default-direction="desc" /></th>
                 @else
                     <th>File</th>
                 @endif
                 @if ($mode === 'mixed')<th>Location</th>@endif
-                <th>Size</th>
-                <th>Added</th>
-                <th>By</th>
+                @if ($mode === 'contract')
+                    <th><x-sortable column="size" label="Size" default="year" default-direction="desc" /></th>
+                    <th><x-sortable column="added" label="Added" default="year" default-direction="desc" /></th>
+                    <th><x-sortable column="by" label="By" default="year" default-direction="desc" /></th>
+                @else
+                    <th>Size</th>
+                    <th>Added</th>
+                    <th>By</th>
+                @endif
                 <th class="text-right">Actions</th>
             </tr>
             </thead>

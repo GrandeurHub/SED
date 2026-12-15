@@ -15,7 +15,7 @@
     <div class="card card--flush">
         <div class="table-wrap">
             <table class="table">
-                <thead><tr><th>ID No.</th><th>Name</th><th>Email</th><th>Role</th><th>Created</th><th class="text-right">Actions</th></tr></thead>
+                <thead><tr><th>ID No.</th><th>Name</th><th>Email</th><th>Role</th><th>Projects</th><th>Created</th><th class="text-right">Actions</th></tr></thead>
                 <tbody>
                 @foreach ($users as $user)
                     <tr>
@@ -23,11 +23,23 @@
                         <td><div class="file-cell"><x-avatar :user="$user" /><span class="file-title">{{ $user->name }}</span>@if ($user->is(auth()->user()))<span class="badge badge--in-use">You</span>@endif</div></td>
                         <td>{{ $user->email }}</td>
                         <td><span class="badge badge--role-{{ $user->role }}">{{ $user->roleLabel() }}</span></td>
+                        <td>
+                            @if ($user->isSuperAdmin())
+                                <span class="muted small">All projects</span>
+                            @else
+                                @php $assigned = $user->projectAccess->pluck('project_code')->all(); @endphp
+                                @forelse (array_keys(config('sed.projects')) as $projectCode)
+                                    @if (in_array($projectCode, $assigned, true))<span class="badge badge--project">{{ $projectCode }}</span>@endif
+                                @empty
+                                @endforelse
+                                @if ($assigned === [])<span class="muted small">None assigned</span>@endif
+                            @endif
+                        </td>
                         <td class="nowrap">{{ $user->created_at->format('M d, Y') }}</td>
                         <td>
                             <div class="actions">
                                 <button type="button" class="btn btn--ghost btn--sm" data-resource-edit="account-modal"
-                                        data-record="{{ json_encode(['id' => $user->id, 'first_name' => $user->first_name, 'middle_name' => $user->middle_name, 'last_name' => $user->last_name, 'id_number' => $user->id_number, 'email' => $user->email, 'role' => $user->role]) }}">
+                                        data-record="{{ json_encode(['id' => $user->id, 'first_name' => $user->first_name, 'middle_name' => $user->middle_name, 'last_name' => $user->last_name, 'id_number' => $user->id_number, 'email' => $user->email, 'role' => $user->role, 'projects' => $user->projectAccess->pluck('project_code')->all()]) }}">
                                     <x-icon name="edit" /> Edit
                                 </button>
                                 @unless ($user->is(auth()->user()))
@@ -77,6 +89,13 @@
                         @endforeach
                     </select>
                 </label>
+                <fieldset class="project-access" data-project-access>
+                    <legend>Project access</legend>
+                    <p class="muted small">Choose the projects this account can open. Super Administrators can always open every project.</p>
+                    @foreach (config('sed.projects') as $projectCode => $projectName)
+                        <label class="check"><input type="checkbox" name="projects[]" value="{{ $projectCode }}"> <span>{{ $projectCode }} | {{ $projectName }}</span></label>
+                    @endforeach
+                </fieldset>
                 <div class="form__row">
                     <label class="field"><span>Password <small class="muted" data-password-hint></small></span><input type="password" name="password" minlength="8" autocomplete="new-password" data-required-on-create></label>
                     <label class="field"><span>Confirm password</span><input type="password" name="password_confirmation" minlength="8" autocomplete="new-password" data-required-on-create></label>

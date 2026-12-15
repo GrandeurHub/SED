@@ -59,3 +59,12 @@ columns stay in the database (their data is kept) but are no longer shown.
   contractors (First Name, Middle Initial(s), Last Name, ID Number) and the Position list.
 - The Contract and RFP upload forms pick the contractor and position from these dropdowns. Run `php artisan migrate`.
 - Positions start empty: add the positions you need before using the Position dropdown.
+
+## Project access, own contracts and profile
+
+- Account Management > edit an account > **Project access** lets a Super Administrator choose which projects an
+  Administrator or User can open. Super Administrators always see every project. `php artisan migrate` gives
+  accounts that already exist access to all projects, so nothing changes until you narrow it down.
+- A User only sees contracts and RFPs filed under their own account (accounts need an ID number to be chosen as a contractor).
+- My Profile shows the ID number and current position from the account's latest contract.
+- Contract list headers (Service Contractor, ID Number, Position, Year, Contract period, Size, Added, By) sort the list when clicked.

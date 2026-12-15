@@ -3,28 +3,77 @@
 
 @section('content')
     <div class="page-head">
-        <div><h1>About</h1><p class="muted">SED Management System</p></div>
+        <div><h1>About</h1><p class="muted">SED Management System · Socioeconomics Division</p></div>
     </div>
 
     <div class="card prose">
-        <h2>Socioeconomic Division</h2>
-        <p>This system helps the Socioeconomic Division keep its project documents, service contractor records and inventory in one organised, access-controlled place.</p>
+        <h2>What this system does</h2>
+        <p>The SED Management System keeps the Division's project documents, service contractor contracts and RFPs, and inventory records in one place. Every person signs in with their own account, and what they can see or change depends on their role and on the projects they were given.</p>
 
-        <h3>Modules</h3>
+        <h3>Projects</h3>
         <ul>
-            <li><strong>Projects</strong> — documents per project code (Protocol, PPMP, Proposal, Reports, Legal) with preview and download.</li>
-            <li><strong>Contracts</strong> — service contractor contracts and RFPs, searchable and filterable by contractor name and year.</li>
-            <li><strong>Inventory</strong> — property and equipment records that can be searched, filtered and sorted.</li>
+            <li>One Project Management page with a dropdown for the Division's projects (TSE-000-000, TSE-100-000, TSE-200-000 and TSE-300-000).</li>
+            <li>Each project has tabs for <strong>Protocol, PPMP, Proposal, Reports</strong> and <strong>Legal</strong>, with a search bar.</li>
+            <li>PDF, Word and Excel files can be previewed in the browser and downloaded. Administrators can add files; only a Super Administrator can delete them.</li>
+            <li>People only see the projects a Super Administrator assigned to their account.</li>
         </ul>
 
-        <h3>Access levels</h3>
+        <h3>Contracts and RFPs</h3>
+        <ul>
+            <li>Two tabs: <strong>Contract</strong> (SC Contract, scanned) and <strong>RFP</strong> (Request for Personnel).</li>
+            <li>The service contractor is chosen from the accounts that have an ID number and is shown as <em>ID number | Last name, First name</em>, together with the position, year and contract period (from and to dates inside the chosen year).</li>
+            <li>Search by contractor name or ID number, filter by contractor and year, and sort the list by clicking any column header.</li>
+            <li>A User account only sees the contracts and RFPs filed under their own name.</li>
+        </ul>
+
+        <h3>Inventory</h3>
+        <ul>
+            <li>Records with barcode number, item, category, brand or model, serial number, quantity, unit, cost, date acquired, location, accountable, co-accountable, condition and remarks.</li>
+            <li>Condition is <span class="badge badge--serviceable">Serviceable</span> <span class="badge badge--unserviceable">Unserviceable</span> <span class="badge badge--under-repair">Under Repair</span> or <span class="badge badge--for-repair">For Repair</span>.</li>
+            <li>Boxes at the top show each category (click one to filter). Search, filter by category, condition, accountable, co-accountable and location, and sort by any column.</li>
+            <li>IT Equipment recorded as a <strong>Set</strong> (for example a Desktop Set) can list its parts, and each part can be assigned to a different person.</li>
+            <li>Accountable and co-accountable names come from lists that Administrators maintain through <strong>Manage people</strong>.</li>
+            <li>The current list can be <strong>printed</strong> or exported to <strong>Excel</strong> or <strong>PDF</strong>, with the filters and sorting you chose.</li>
+        </ul>
+
+        <h3>Accounts</h3>
+        <ul>
+            <li>A Super Administrator creates and edits accounts with first name, middle name, last name, ID number, email, role and the projects the account can open.</li>
+            <li>Deleted accounts move to the <strong>Inactive List</strong>, where a Super Administrator or Administrator can restore them.</li>
+            <li><strong>My Profile</strong> lets everyone change their photo, and shows their ID number and current position taken from their latest contract.</li>
+            <li><strong>Settings → Add Position</strong> keeps the list of positions used on contracts and RFPs.</li>
+        </ul>
+
+        <h3>Using the system</h3>
+        <ul>
+            <li>The sidebar can be hidden to icons only and opened again, and the whole system can be switched between a light and a dark theme.</li>
+            <li>Uploaded files are stored privately and can only be opened by people who are allowed to see them.</li>
+        </ul>
+
+        <h3>Who can do what</h3>
         <div class="table-wrap">
             <table class="table">
-                <thead><tr><th>Role</th><th>Can do</th></tr></thead>
+                <thead>
+                <tr>
+                    <th>Feature</th>
+                    <th><span class="badge badge--role-super_admin">Super Administrator</span></th>
+                    <th><span class="badge badge--role-admin">Administrator</span></th>
+                    <th><span class="badge badge--role-user">User</span></th>
+                </tr>
+                </thead>
                 <tbody>
-                <tr><td><span class="badge badge--role-super_admin">Super Administrator</span></td><td>Everything: create and delete accounts, add and delete files and inventory records, preview and download.</td></tr>
-                <tr><td><span class="badge badge--role-admin">Administrator</span></td><td>Add and download files, add and edit inventory records.</td></tr>
-                <tr><td><span class="badge badge--role-user">User</span></td><td>Preview and download files, view inventory.</td></tr>
+                <tr><td>Open project files (preview, download)</td><td>All projects</td><td>Assigned projects</td><td>Assigned projects</td></tr>
+                <tr><td>Add project files</td><td>Yes</td><td>Assigned projects</td><td>No</td></tr>
+                <tr><td>Delete files</td><td>Yes</td><td>No</td><td>No</td></tr>
+                <tr><td>View contracts and RFPs</td><td>All</td><td>All</td><td>Own only</td></tr>
+                <tr><td>Add contracts and RFPs</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+                <tr><td>View, print and export inventory</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+                <tr><td>Add and edit inventory, manage accountable names</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+                <tr><td>Delete inventory records</td><td>Yes</td><td>No</td><td>No</td></tr>
+                <tr><td>Settings (positions)</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+                <tr><td>Create, edit and delete accounts, assign projects</td><td>Yes</td><td>No</td><td>No</td></tr>
+                <tr><td>Restore accounts from the Inactive List</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+                <tr><td>Change own profile photo</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
                 </tbody>
             </table>
         </div>

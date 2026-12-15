@@ -18,7 +18,17 @@ class ProfileController extends Controller
 
     public function show(Request $request): View
     {
-        return view('profile.show', ['user' => $request->user()]);
+        $user = $request->user();
+        $lastContract = $user->lastContract();
+
+        return view('profile.show', [
+            'user' => $user,
+            'lastContract' => $lastContract,
+            // ID number and position come from the latest contract; the account's own ID number is used if there is none.
+            'idNumber' => $lastContract?->contractor_id_number ?: $user->id_number,
+            'position' => $lastContract?->position,
+            'contractTypes' => config('sed.contract_types'),
+        ]);
     }
 
     public function update(Request $request): RedirectResponse

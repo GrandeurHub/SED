@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Document;
 use App\Models\User;
 use App\Services\AvatarStorage;
 use Illuminate\Support\Arr;
@@ -20,7 +21,7 @@ class AccountController extends Controller
     public function index(): View
     {
         return view('accounts.index', [
-            'users' => User::query()->orderByRaw('LOWER(last_name)')->orderByRaw('LOWER(first_name)')->orderBy('name')->get(),
+            'users' => User::query()->with('projectAccess')->orderByRaw('LOWER(last_name)')->orderByRaw('LOWER(first_name)')->orderBy('name')->get(),
             'roles' => User::ROLES,
         ]);
     }
@@ -48,10 +49,12 @@ class AccountController extends Controller
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'password' => ['required', 'confirmed', Password::min(8)],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
+            ...$this->projectRules(),
         ], $this->messages());
 
-        $user = User::create(Arr::except($this->tidy($validated), ['avatar']));
+        $user = User::create(Arr::except($this->tidy($validated), ['avatar', 'projects']));
         $this->avatars->apply($user, $request->file('avatar'));
+        $this->syncProjects($user, $validated['projects'] ?? []);
 
         return back()->with('status', 'Account created.');
     }
@@ -66,6 +69,7 @@ class AccountController extends Controller
             'password' => ['nullable', 'confirmed', Password::min(8)],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             'remove_avatar' => ['nullable', 'boolean'],
+            ...$this->projectRules(),
         ], $this->messages());
 
         if ($validated['role'] !== User::ROLE_SUPER_ADMIN && $this->isLastSuperAdmin($user)) {
@@ -76,8 +80,15 @@ class AccountController extends Controller
             unset($validated['password']);
         }
 
-        $user->update(Arr::except($this->tidy($validated), ['avatar', 'remove_avatar']));
+        $user->update(Arr::except($this->tidy($validated), ['avatar', 'remove_avatar', 'projects']));
         $this->avatars->apply($user, $request->file('avatar'), $request->boolean('remove_avatar'));
+        $this->syncProjects($user, $validated['projects'] ?? []);
+
+        // Contract files keep a copy of the contractor's name and ID number: keep it in step with the account.
+        Document::query()->where('contractor_user_id', $user->id)->update([
+            'contractor_name' => $user->contractor_name,
+            'contractor_id_number' => $user->id_number,
+        ]);
 
         return back()->with('status', 'Account updated.');
     }
@@ -136,6 +147,36 @@ class AccountController extends Controller
             'id_number.unique' => 'That ID number already belongs to another account.',
             'email.unique' => 'That email already belongs to an account. If it was deleted, restore it from the Inactive List.',
         ];
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function projectRules(): array
+    {
+        return [
+            'projects' => ['nullable', 'array'],
+            'projects.*' => ['string', Rule::in(array_keys(config('sed.projects')))],
+        ];
+    }
+
+    /**
+     * Save the projects an Administrator or User can open. Super Administrators can always open every project,
+     * so nothing is stored for them.
+     *
+     * @param  array<int, string>  $codes
+     */
+    private function syncProjects(User $user, array $codes): void
+    {
+        $user->projectAccess()->delete();
+
+        if ($user->isSuperAdmin()) {
+            return;
+        }
+
+        foreach (array_values(array_unique($codes)) as $code) {
+            $user->projectAccess()->create(['project_code' => $code]);
+        }
     }
 
     private function isLastSuperAdmin(User $user): bool

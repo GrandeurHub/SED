@@ -43,6 +43,7 @@ class AccessControlTest extends TestCase
     {
         Storage::fake('local');
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $this->grantProjects($admin);
 
         $this->actingAs($admin)
             ->post('/projects/TSE-100-000/ppmp/files', [
@@ -79,6 +80,7 @@ class AccessControlTest extends TestCase
     public function test_projects_page_opens_with_dropdown_and_document_tabs(): void
     {
         $user = User::factory()->create(['role' => User::ROLE_USER]);
+        $this->grantProjects($user);
 
         $this->actingAs($user)->get('/projects')->assertRedirect('/projects/TSE-000-000/protocol');
 
@@ -433,5 +435,146 @@ class AccessControlTest extends TestCase
         // The sidebar footer shows the first and last name only.
         $this->actingAs($account->fresh())->get('/')->assertOk()
             ->assertSee('<strong>Zharen May Borja-Cruz</strong>', false);
+    }
+
+    private function grantProjects(User $user, ?array $codes = null): void
+    {
+        foreach ($codes ?? array_keys(config('sed.projects')) as $code) {
+            \App\Models\UserProject::create(['user_id' => $user->id, 'project_code' => $code]);
+        }
+    }
+
+    private function contractFor(User $contractor, array $overrides = []): \App\Models\Document
+    {
+        Storage::disk('local')->put('documents/contract/test.pdf', 'pdf');
+
+        return \App\Models\Document::create(array_merge([
+            'module' => 'contract',
+            'category' => 'rfp',
+            'title' => 'Scanned file',
+            'contractor_name' => $contractor->contractor_name,
+            'contractor_user_id' => $contractor->id,
+            'contractor_id_number' => $contractor->id_number,
+            'year' => 2026,
+            'original_name' => 'scan.pdf',
+            'path' => 'documents/contract/test.pdf',
+            'extension' => 'pdf',
+            'size' => 3,
+        ], $overrides));
+    }
+
+    public function test_project_access_is_assigned_per_account(): void
+    {
+        Storage::fake('local');
+        $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $member = User::factory()->create(['role' => User::ROLE_USER]);
+        $this->grantProjects($member, ['TSE-100-000']);
+        $this->grantProjects($admin, ['TSE-100-000']);
+
+        $this->actingAs($member)->get('/projects')->assertRedirect('/projects/TSE-100-000/protocol');
+        $this->actingAs($member)->get('/projects/TSE-100-000/protocol')->assertOk()
+            ->assertSee('TSE-100-000 | Statistical Series on the Rice Economy', false)
+            ->assertDontSee('TSE-300-000 | Policy Research and Advocacy', false);
+        $this->actingAs($member)->get('/projects/TSE-300-000/protocol')->assertForbidden();
+
+        $nobody = User::factory()->create(['role' => User::ROLE_USER]);
+        $this->actingAs($nobody)->get('/projects')->assertOk()->assertSee('No projects assigned yet');
+
+        // An Administrator can only add files to the projects they were given.
+        $this->actingAs($admin)->post('/projects/TSE-200-000/ppmp/files', [
+            'files' => [UploadedFile::fake()->create('ppmp.pdf', 10, 'application/pdf')],
+        ])->assertForbidden();
+
+        // Files of a project that was not assigned cannot be opened either.
+        Storage::disk('local')->put('documents/project/other.pdf', 'pdf');
+        $document = \App\Models\Document::create([
+            'module' => 'project', 'project_code' => 'TSE-300-000', 'category' => 'protocol', 'title' => 'Other',
+            'original_name' => 'other.pdf', 'path' => 'documents/project/other.pdf', 'extension' => 'pdf', 'size' => 3,
+        ]);
+        $this->actingAs($member)->get('/documents/'.$document->id.'/download')->assertForbidden();
+        $this->actingAs($superAdmin)->get('/documents/'.$document->id.'/download')->assertOk();
+    }
+
+    public function test_super_administrators_assign_projects_in_account_management(): void
+    {
+        $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+
+        $this->actingAs($superAdmin)->post('/accounts', [
+            'first_name' => 'Ana', 'last_name' => 'Reyes', 'email' => 'ana@sed.local', 'role' => User::ROLE_USER,
+            'password' => 'Str0ngPassw0rd!', 'password_confirmation' => 'Str0ngPassw0rd!',
+            'projects' => ['TSE-000-000', 'TSE-200-000'],
+        ])->assertSessionHasNoErrors();
+
+        $ana = User::where('email', 'ana@sed.local')->firstOrFail();
+        $this->assertSame(['TSE-000-000', 'TSE-200-000'], $ana->accessibleProjectCodes());
+
+        $this->actingAs($superAdmin)->put('/accounts/'.$ana->id, [
+            'first_name' => 'Ana', 'last_name' => 'Reyes', 'email' => 'ana@sed.local', 'role' => User::ROLE_USER,
+            'projects' => ['TSE-100-000'],
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(['TSE-100-000'], $ana->fresh()->accessibleProjectCodes());
+
+        $this->actingAs($superAdmin)->put('/accounts/'.$ana->id, [
+            'first_name' => 'Ana', 'last_name' => 'Reyes', 'email' => 'ana@sed.local', 'role' => User::ROLE_USER,
+            'projects' => ['NOT-A-PROJECT'],
+        ])->assertSessionHasErrors('projects.0');
+
+        $this->assertCount(4, $superAdmin->accessibleProjectCodes());
+    }
+
+    public function test_a_user_only_sees_their_own_contracts(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $mine = User::factory()->create(['role' => User::ROLE_USER, 'first_name' => 'Zharen', 'last_name' => 'Borja', 'id_number' => '21-0126']);
+        $other = User::factory()->create(['role' => User::ROLE_USER, 'first_name' => 'Other', 'last_name' => 'Person', 'id_number' => '22-0001']);
+
+        $ownFile = $this->contractFor($mine);
+        $othersFile = $this->contractFor($other);
+
+        $this->actingAs($mine)->get('/contracts/rfp')->assertOk()
+            ->assertSee('Borja, Zharen')
+            ->assertDontSee('Person, Other');
+
+        $this->actingAs($mine)->get('/documents/'.$ownFile->id.'/download')->assertOk();
+        $this->actingAs($mine)->get('/documents/'.$othersFile->id.'/preview')->assertForbidden();
+
+        $this->actingAs($admin)->get('/contracts/rfp')->assertOk()
+            ->assertSee('Borja, Zharen')
+            ->assertSee('Person, Other');
+    }
+
+    public function test_profile_shows_the_id_number_and_position_of_the_latest_contract(): void
+    {
+        Storage::fake('local');
+        $mine = User::factory()->create(['role' => User::ROLE_USER, 'first_name' => 'Zharen', 'last_name' => 'Borja', 'id_number' => '21-0126']);
+
+        $this->contractFor($mine, ['category' => 'contract', 'position' => 'Research Assistant', 'year' => 2025, 'period_from' => '2025-01-01', 'period_to' => '2025-12-31']);
+        $this->contractFor($mine, ['category' => 'contract', 'position' => 'Senior Research Assistant', 'year' => 2026, 'period_from' => '2026-01-01', 'period_to' => '2026-12-31']);
+
+        $this->actingAs($mine)->get('/profile')->assertOk()
+            ->assertSee('21-0126')
+            ->assertSee('Senior Research Assistant')
+            ->assertDontSee('<dd>Research Assistant</dd>', false);
+    }
+
+    public function test_contract_list_can_be_sorted_by_clicking_headers(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        foreach (['Charlie', 'Alpha', 'Bravo'] as $name) {
+            $this->contractFor(User::factory()->create([
+                'role' => User::ROLE_USER, 'first_name' => 'Test', 'last_name' => $name, 'id_number' => 'ID-'.$name,
+            ]));
+        }
+
+        $this->actingAs($admin)->get('/contracts/rfp?sort=contractor&direction=asc')->assertOk()
+            ->assertSeeInOrder(['Alpha, Test', 'Bravo, Test', 'Charlie, Test']);
+        $this->actingAs($admin)->get('/contracts/rfp?sort=contractor&direction=desc')->assertOk()
+            ->assertSeeInOrder(['Charlie, Test', 'Bravo, Test', 'Alpha, Test']);
+        $this->actingAs($admin)->get('/contracts/rfp?sort=id&direction=asc')->assertOk()
+            ->assertSeeInOrder(['ID-Alpha', 'ID-Bravo', 'ID-Charlie']);
     }
 }

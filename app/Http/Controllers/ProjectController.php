@@ -17,9 +17,15 @@ class ProjectController extends Controller
     /**
      * Project management opens on the last project the person worked in (or the first one).
      */
-    public function index(Request $request): RedirectResponse
+    public function index(Request $request): RedirectResponse|View
     {
-        $projects = array_keys(config('sed.projects'));
+        $projects = $request->user()->accessibleProjectCodes();
+
+        // No project has been assigned to this account yet.
+        if ($projects === []) {
+            return view('projects.none');
+        }
+
         $code = $request->session()->get('sed.project');
 
         if (! in_array($code, $projects, true)) {
@@ -29,9 +35,10 @@ class ProjectController extends Controller
         return redirect()->route('projects.files', [$code, array_key_first(config('sed.categories'))]);
     }
 
-    public function show(string $code): RedirectResponse
+    public function show(Request $request, string $code): RedirectResponse
     {
         $this->ensureProject($code);
+        $this->ensureAccess($request, $code);
 
         return redirect()->route('projects.files', [$code, array_key_first(config('sed.categories'))]);
     }
@@ -39,6 +46,7 @@ class ProjectController extends Controller
     public function files(Request $request, string $code, string $category): View
     {
         $this->ensureProject($code);
+        $this->ensureAccess($request, $code);
         $this->ensureCategory($category);
 
         $request->session()->put('sed.project', $code);
@@ -66,7 +74,7 @@ class ProjectController extends Controller
 
         return view('projects.files', [
             'code' => $code,
-            'projects' => config('sed.projects'),
+            'projects' => $request->user()->accessibleProjects(),
             'category' => $category,
             'categories' => config('sed.categories'),
             'documents' => $documents,
@@ -77,6 +85,7 @@ class ProjectController extends Controller
     public function store(Request $request, string $code, string $category): RedirectResponse
     {
         $this->ensureProject($code);
+        $this->ensureAccess($request, $code);
         $this->ensureCategory($category);
 
         $request->validate([
@@ -104,6 +113,11 @@ class ProjectController extends Controller
     private function ensureProject(string $code): void
     {
         abort_unless(array_key_exists($code, config('sed.projects')), 404);
+    }
+
+    private function ensureAccess(Request $request, string $code): void
+    {
+        abort_unless($request->user()->canAccessProject($code), 403, 'You have not been given access to this project.');
     }
 
     private function ensureCategory(string $category): void
