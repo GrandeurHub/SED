@@ -14,10 +14,21 @@ class Document extends Model
     public const MODULE_PROJECT = 'project';
     public const MODULE_CONTRACT = 'contract';
 
+    /** Type of a Request for Personnel (RFP). */
+    public const REQUEST_TYPES = [
+        'renewal' => 'Renewal',
+        'replacement' => 'Replacement',
+        'new_vacancy' => 'New Vacancy',
+    ];
+
+    /** A Renewal or a Replacement is for a service contractor; a New Vacancy has nobody yet. */
+    public const REQUEST_TYPES_WITH_CONTRACTOR = ['renewal', 'replacement'];
+
     protected $fillable = [
         'module',
         'project_code',
         'category',
+        'request_type',
         'title',
         'contractor_name',
         'contractor_user_id',
@@ -106,6 +117,12 @@ class Document extends Model
         $label = trim(($this->contractor_id_number ? $this->contractor_id_number.' | ' : '').(string) $this->contractor_name);
 
         return $label === '' ? '—' : $label;
+    }
+
+    /** "Renewal", "Replacement", "New Vacancy" or null (not an RFP, or filed before the type existed). */
+    public function getRequestTypeLabelAttribute(): ?string
+    {
+        return self::REQUEST_TYPES[$this->request_type] ?? null;
     }
 
     /** "Borja, Zharen May Z." (no ID number). Uses the live account, or the name saved with the file. */

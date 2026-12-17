@@ -36,6 +36,14 @@
                 @endforeach
             </select>
         @endif
+        @if ($type === 'rfp')
+            <select name="request_type" aria-label="Filter by type">
+                <option value="">All types</option>
+                @foreach ($requestTypes as $typeKey => $typeLabel)
+                    <option value="{{ $typeKey }}" @selected($requestType === $typeKey)>{{ $typeLabel }}</option>
+                @endforeach
+            </select>
+        @endif
         <select name="year" aria-label="Filter by year">
             <option value="">All years</option>
             @foreach ($years as $yearOption)
@@ -44,7 +52,7 @@
         </select>
         <input type="hidden" name="per_page" value="{{ $perPage }}">
         <button class="btn btn--primary" type="submit">Apply</button>
-        @if ($search !== '' || $contractor !== '' || $year !== '')
+        @if ($search !== '' || $contractor !== '' || $year !== '' || $requestType !== '')
             <a class="btn btn--ghost" href="{{ route('contracts.index', $type) }}">Reset</a>
         @endif
     </form>
@@ -58,7 +66,7 @@
     @endif
 
     <div class="card card--flush">
-        @include('partials.documents-table', ['documents' => $documents, 'mode' => 'contract'])
+        @include('partials.documents-table', ['documents' => $documents, 'mode' => 'contract', 'showType' => $type === 'rfp', 'periodLabel' => $type === 'rfp' ? 'RFP period' : 'Contract period'])
     </div>
     @if ($documents->total() > 0)
         <div class="list-footer">
@@ -74,6 +82,9 @@
             'action' => route('contracts.store', $type),
             'modalTitle' => config('sed.contract_upload_titles')[$type] ?? 'Add File',
             'withContractFields' => true,
+            'withRequestType' => $type === 'rfp',
+            'requestTypes' => $requestTypes,
+            'periodLabel' => $type === 'rfp' ? 'RFP period' : 'Contract period',
             'serviceContractors' => $serviceContractors,
             'positions' => $positions,
         ])
@@ -92,14 +103,14 @@
                         <p class="muted">Deleted files of this tab will appear here.</p>
                     </div>
                 @else
-                    <p class="muted small">Restoring puts the file back in the list with its contractor, position, year and contract period.</p>
+                    <p class="muted small">Restoring puts the file back in the list with its {{ $type === 'rfp' ? 'type, contractor, position, year and RFP period' : 'contractor, position, year and contract period' }}.</p>
                     <ul class="people-list">
                         @foreach ($deletedDocuments as $deleted)
                             <li>
                                 <div>
                                     <strong>{{ $deleted->contractor_full_name }}</strong>
                                     <div class="muted small">
-                                        {{ $deleted->contractor_id_number_label }} · {{ $deleted->position ?? 'No position' }} · {{ $deleted->year }} · {{ $deleted->period_label }}
+                                        {{ $deleted->request_type_label ? $deleted->request_type_label.' · ' : '' }}{{ $deleted->contractor_id_number_label }} · {{ $deleted->position ?? 'No position' }} · {{ $deleted->year }} · {{ $deleted->period_label }}
                                     </div>
                                     <div class="muted small">{{ $deleted->original_name }} · deleted {{ $deleted->deleted_at->format('M d, Y h:i A') }}</div>
                                 </div>

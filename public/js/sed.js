@@ -127,6 +127,25 @@
         applyYear();
     });
 
+    /* ---------- RFP type: the service contractor is only for a Renewal or a Replacement ---------- */
+    document.querySelectorAll('[data-request-type]').forEach((typeSelect) => {
+        const form = typeSelect.closest('form');
+        const contractor = form.querySelector('[data-contractor-select]');
+        const needs = (typeSelect.dataset.needsContractor || '').split(',');
+        if (!contractor) { return; }
+
+        const sync = () => {
+            const on = needs.includes(typeSelect.value);
+            contractor.disabled = !on;
+            contractor.required = on;
+            if (!on) { contractor.value = ''; }
+        };
+
+        typeSelect.addEventListener('change', sync);
+        form.addEventListener('reset', () => setTimeout(sync, 0));
+        sync();
+    });
+
     /* ---------- Flash messages ---------- */
     document.addEventListener('click', (event) => {
         const dismiss = event.target.closest('[data-dismiss]');

@@ -565,3 +565,9 @@ a.stat--category.is-active:hover { background: var(--primary); }
 /* ---------- Employment type labels (Account Management) ---------- */
 .badge--employment-permanent { background: var(--success-soft); color: var(--success); }
 .badge--employment-contract_of_service { background: var(--warning-soft); color: var(--warning); }
+
+/* ---------- RFP type ---------- */
+.badge--request-renewal { background: var(--primary-soft); color: var(--primary); }
+.badge--request-replacement { background: var(--warning-soft); color: var(--warning); }
+.badge--request-new_vacancy { background: var(--success-soft); color: var(--success); }
+select:disabled { opacity: .55; cursor: not-allowed; }

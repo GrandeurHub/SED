@@ -3,6 +3,8 @@
     $mode = $mode ?? 'project';
     $canDelete = auth()->user()->isSuperAdmin();
     $showYear = ($showYear ?? false) && $mode === 'project';
+    $showType = ($showType ?? false) && $mode === 'contract';
+    $periodLabel = $periodLabel ?? 'Contract period';
 @endphp
 @if ($documents->count())
     <div class="table-wrap">
@@ -11,11 +13,12 @@
             <tr>
                 @if ($mode === 'contract')
                     <th class="col-check"><input type="checkbox" data-select-all aria-label="Select all files on this page"></th>
+                    @if ($showType)<th><x-sortable column="request" label="Type" default="year" default-direction="desc" /></th>@endif
                     <th><x-sortable column="contractor" label="Service Contractor" default="year" default-direction="desc" /></th>
                     <th><x-sortable column="id" label="ID Number" default="year" default-direction="desc" /></th>
                     <th><x-sortable column="position" label="Position" default="year" default-direction="desc" /></th>
                     <th><x-sortable column="year" label="Year" default="year" default-direction="desc" /></th>
-                    <th><x-sortable column="period" label="Contract period" default="year" default-direction="desc" /></th>
+                    <th><x-sortable column="period" label="{{ $periodLabel }}" default="year" default-direction="desc" /></th>
                 @else
                     <th>File</th>
                     @if ($showYear)<th>PPMP Year</th>@endif
@@ -38,6 +41,11 @@
                 <tr>
                     @if ($mode === 'contract')
                         <td class="col-check"><input type="checkbox" name="ids[]" value="{{ $document->id }}" form="zip-form" data-select-item aria-label="Select {{ $document->contractor_full_name }}, {{ $document->year }}"></td>
+                        @if ($showType)
+                            <td class="nowrap">
+                                @if ($document->request_type)<span class="badge badge--request-{{ $document->request_type }}">{{ $document->request_type_label }}</span>@else<span class="muted">—</span>@endif
+                            </td>
+                        @endif
                         <td><strong>{{ $document->contractor_full_name }}</strong></td>
                         <td class="nowrap">{{ $document->contractor_id_number_label }}</td>
                         <td>{{ $document->position ?? '—' }}</td>

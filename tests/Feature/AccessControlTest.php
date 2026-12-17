@@ -116,6 +116,7 @@ class AccessControlTest extends TestCase
         ])->assertSessionHasErrors('period_from');
 
         $this->actingAs($admin)->post('/contracts/rfp', [
+            'request_type' => 'renewal',
             'contractor_user_id' => $contractor->id,
             'year' => 2026,
             'period_from' => '2026-02-01',
@@ -385,6 +386,7 @@ class AccessControlTest extends TestCase
             ->assertDontSee('Manage service contractors');
 
         $payload = fn (array $extra = []) => array_merge([
+            'request_type' => 'renewal',
             'contractor_user_id' => $contractor->id,
             'year' => 2026,
             'period_from' => '2026-02-01',
@@ -892,5 +894,61 @@ class AccessControlTest extends TestCase
 
         $this->actingAs($superAdmin)->get('/accounts')->assertOk()->assertSee('Inactive accounts')->assertDontSee('Inactive List');
         $this->actingAs($superAdmin)->get('/accounts/inactive')->assertOk()->assertSee('Inactive accounts')->assertDontSee('Inactive List');
+    }
+
+    public function test_an_rfp_starts_with_its_type_and_only_renewals_and_replacements_need_a_contractor(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $contractor = User::factory()->create(['first_name' => 'Ana', 'last_name' => 'Reyes', 'id_number' => '22-0001']);
+        $file = fn () => [UploadedFile::fake()->create('rfp.pdf', 10, 'application/pdf')];
+        $base = ['year' => 2026, 'period_from' => '2026-02-01', 'period_to' => '2026-06-30'];
+
+        // The type is required first, and must be one of the three.
+        $this->actingAs($admin)->post('/contracts/rfp', $base + ['contractor_user_id' => $contractor->id, 'files' => $file()])->assertSessionHasErrors('request_type');
+        $this->actingAs($admin)->post('/contracts/rfp', $base + ['request_type' => 'promotion', 'files' => $file()])->assertSessionHasErrors('request_type');
+
+        // Renewal and Replacement need a service contractor.
+        foreach (['renewal', 'replacement'] as $type) {
+            $this->actingAs($admin)->post('/contracts/rfp', $base + ['request_type' => $type, 'files' => $file()])->assertSessionHasErrors('contractor_user_id');
+            $this->actingAs($admin)->post('/contracts/rfp', $base + ['request_type' => $type, 'contractor_user_id' => $contractor->id, 'files' => $file()])->assertSessionHasNoErrors();
+            $this->assertDatabaseHas('documents', ['category' => 'rfp', 'request_type' => $type, 'contractor_user_id' => $contractor->id]);
+        }
+
+        // A New Vacancy has no contractor: none is needed, and one that is sent anyway is ignored.
+        $this->actingAs($admin)->post('/contracts/rfp', $base + ['request_type' => 'new_vacancy', 'position' => null, 'files' => $file()])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/contracts/rfp', $base + ['request_type' => 'new_vacancy', 'contractor_user_id' => $contractor->id, 'files' => $file()])->assertSessionHasNoErrors();
+        $this->assertSame(2, \App\Models\Document::where('request_type', 'new_vacancy')->whereNull('contractor_user_id')->whereNull('contractor_name')->count());
+
+        // The Contract tab is unchanged: no type, and a contractor is always required.
+        $this->actingAs($admin)->post('/contracts/contract', $base + ['files' => $file()])->assertSessionHasErrors('contractor_user_id');
+        $this->actingAs($admin)->post('/contracts/contract', $base + ['contractor_user_id' => $contractor->id, 'request_type' => 'renewal', 'files' => $file()])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('documents', ['category' => 'contract', 'request_type' => null, 'contractor_user_id' => $contractor->id]);
+
+        // The RFP form asks for the type first, then the contractor (off until a type is chosen), position, year and RFP period.
+        $this->actingAs($admin)->get('/contracts/rfp')->assertOk()
+            ->assertSeeInOrder(['name="request_type"', 'name="contractor_user_id"', 'name="position"', 'name="year"', 'name="period_from"'], false)
+            ->assertSeeInOrder(['data-contractor-select', 'disabled'], false)
+            ->assertSee('RFP period — From')
+            ->assertDontSee('Contract period');
+        $this->actingAs($admin)->get('/contracts/contract')->assertOk()
+            ->assertDontSee('name="request_type"', false)
+            ->assertSee('Contract period — From');
+
+        // The list shows the type, a New Vacancy has no contractor, and the type can be filtered and sorted.
+        $this->actingAs($admin)->get('/contracts/rfp')->assertOk()
+            ->assertSee('badge--request-new_vacancy', false)->assertSee('badge--request-renewal', false)->assertSee('All types');
+        $this->actingAs($admin)->get('/contracts/rfp?request_type=new_vacancy')->assertOk()
+            ->assertSee('badge--request-new_vacancy', false)->assertDontSee('badge--request-renewal', false);
+        $this->actingAs($admin)->get('/contracts/rfp?sort=request&direction=asc')->assertOk();
+
+        // New Vacancy files can still be ticked and downloaded as a ZIP.
+        $ids = \App\Models\Document::where('request_type', 'new_vacancy')->pluck('id')->all();
+        $response = $this->actingAs($admin)->post('/contracts/rfp/download', ['ids' => $ids]);
+        $response->assertOk()->assertHeader('content-type', 'application/zip');
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($response->baseResponse->getFile()->getPathname()));
+        $this->assertStringStartsWith('New Vacancy - 2026', $zip->getNameIndex(0));
+        $zip->close();
     }
 }

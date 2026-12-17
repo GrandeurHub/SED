@@ -1,7 +1,13 @@
-{{-- Expects $action and optional $modalTitle, $withContractFields, $withPpmpFields, $serviceContractors, $positions --}}
+{{-- Expects $action and optional $modalTitle, $withContractFields, $withRequestType, $requestTypes, $periodLabel, $withPpmpFields, $serviceContractors, $positions --}}
 @php
     $withContractFields = $withContractFields ?? false;
     $withPpmpFields = $withPpmpFields ?? false;
+    $withRequestType = ($withRequestType ?? false) && $withContractFields;
+    $requestTypes = $requestTypes ?? [];
+    $periodLabel = $periodLabel ?? 'Contract period';
+    // On an RFP the service contractor is only for a Renewal or a Replacement.
+    $needsContractor = ['renewal', 'replacement'];
+    $contractorOn = ! $withRequestType || in_array(old('request_type'), $needsContractor, true);
     $modalTitle = $modalTitle ?? 'Add File';
 @endphp
 <div class="modal" id="upload-modal" hidden>
@@ -14,9 +20,21 @@
         <form method="POST" action="{{ $action }}" enctype="multipart/form-data" class="form">
             @csrf
             @if ($withContractFields)
+                @if ($withRequestType)
+                    <label class="field">
+                        <span>Type</span>
+                        <select name="request_type" required data-request-type data-needs-contractor="{{ implode(',', $needsContractor) }}">
+                            <option value="">— Select type —</option>
+                            @foreach ($requestTypes as $typeKey => $typeLabel)
+                                <option value="{{ $typeKey }}" @selected(old('request_type') === $typeKey)>{{ $typeLabel }}</option>
+                            @endforeach
+                        </select>
+                        <small class="muted">Renewal and Replacement are for a service contractor. A New Vacancy has no contractor yet.</small>
+                    </label>
+                @endif
                 <label class="field">
                     <span>Service contractor</span>
-                    <select name="contractor_user_id" required>
+                    <select name="contractor_user_id" data-contractor-select @if ($contractorOn) required @else disabled @endif>
                         <option value="">— Select service contractor —</option>
                         @foreach (($serviceContractors ?? []) as $serviceContractor)
                             <option value="{{ $serviceContractor->id }}" @selected((string) old('contractor_user_id') === (string) $serviceContractor->id)>{{ $serviceContractor->contractor_label }}</option>
@@ -48,11 +66,11 @@
                 </div>
                 <div class="form__row">
                     <label class="field">
-                        <span>Contract period — From</span>
+                        <span>{{ $periodLabel }} — From</span>
                         <input type="date" name="period_from" required value="{{ old('period_from') }}" data-period-from>
                     </label>
                     <label class="field">
-                        <span>Contract period — To</span>
+                        <span>{{ $periodLabel }} — To</span>
                         <input type="date" name="period_to" required value="{{ old('period_to') }}" data-period-to>
                     </label>
                 </div>

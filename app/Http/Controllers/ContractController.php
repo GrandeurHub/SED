@@ -27,6 +27,9 @@ class ContractController extends Controller
         $search = trim((string) $request->query('q', ''));
         $contractor = (string) $request->query('contractor', '');
         $year = (string) $request->query('year', '');
+        $requestType = $type === 'rfp' && array_key_exists((string) $request->query('request_type', ''), Document::REQUEST_TYPES)
+            ? (string) $request->query('request_type')
+            : '';
 
         $user = $request->user();
         $ownOnly = $user->seesOnlyOwnContracts();
@@ -59,10 +62,12 @@ class ContractController extends Controller
                 });
             })
             ->when($contractor !== '' && ! $ownOnly, fn ($query) => $query->where('contractor_user_id', (int) $contractor))
-            ->when($year !== '', fn ($query) => $query->where('year', (int) $year));
+            ->when($year !== '', fn ($query) => $query->where('year', (int) $year))
+            ->when($requestType !== '', fn ($query) => $query->where('request_type', $requestType));
 
         // The list can be sorted by clicking the column headers.
         $sortColumns = [
+            'request' => 'request_type',
             'contractor' => 'contractor_name',
             'id' => 'contractor_id_number',
             'position' => 'position',
@@ -112,6 +117,8 @@ class ContractController extends Controller
             'search' => $search,
             'contractor' => $contractor,
             'year' => $year,
+            'requestTypes' => Document::REQUEST_TYPES,
+            'requestType' => $requestType,
         ]);
     }
 
@@ -122,11 +129,17 @@ class ContractController extends Controller
         // The contract period must fall inside the year that was entered.
         $year = (int) $request->input('year');
 
+        // An RFP starts with its type. Renewal and Replacement are for a service contractor; a New Vacancy has none yet.
+        $isRfp = $type === 'rfp';
+        $requestType = $isRfp ? (string) $request->input('request_type') : null;
+        $needsContractor = ! $isRfp || in_array($requestType, Document::REQUEST_TYPES_WITH_CONTRACTOR, true);
+
         $validated = $request->validate([
-            'contractor_user_id' => [
+            'request_type' => $isRfp ? ['required', Rule::in(array_keys(Document::REQUEST_TYPES))] : ['nullable'],
+            'contractor_user_id' => $needsContractor ? [
                 'required', 'integer',
                 Rule::exists('users', 'id')->where(fn ($query) => $query->whereNotNull('id_number')->where('id_number', '!=', '')->whereNull('deleted_at')),
-            ],
+            ] : ['nullable'],
             'position' => ['nullable', 'string', Rule::in(ContractPosition::names())],
             'year' => ['required', 'integer', 'between:1990,2100'],
             'period_from' => ['required', 'date_format:Y-m-d', "after_or_equal:{$year}-01-01", "before_or_equal:{$year}-12-31"],
@@ -140,15 +153,16 @@ class ContractController extends Controller
         ]);
 
         $files = $request->file('files');
-        $contractor = User::query()->contractors()->findOrFail($validated['contractor_user_id']);
+        $contractor = $needsContractor ? User::query()->contractors()->findOrFail($validated['contractor_user_id']) : null;
 
         foreach ($files as $file) {
             $this->storage->store($file, [
                 'module' => Document::MODULE_CONTRACT,
                 'category' => $type,
-                'contractor_name' => $contractor->contractor_name,
-                'contractor_user_id' => $contractor->id,
-                'contractor_id_number' => $contractor->id_number,
+                'request_type' => $requestType,
+                'contractor_name' => $contractor?->contractor_name,
+                'contractor_user_id' => $contractor?->id,
+                'contractor_id_number' => $contractor?->id_number,
                 'position' => $validated['position'] ?? null,
                 'year' => (int) $validated['year'],
                 'period_from' => $validated['period_from'],
@@ -231,7 +245,11 @@ class ContractController extends Controller
     {
         $id = $document->contractor_id_number_label;
         $prefix = $id === '—' ? '' : $id.' ';
-        $base = $prefix.$document->contractor_full_name.($document->year ? ' - '.$document->year : '').' - '.$document->original_name;
+        // A New Vacancy has no contractor, so the file is named after its type instead.
+        $who = $document->contractor_user_id || filled($document->contractor_name)
+            ? $document->contractor_full_name
+            : ($document->request_type_label ?? 'No contractor');
+        $base = $prefix.$who.($document->year ? ' - '.$document->year : '').' - '.$document->original_name;
         $base = trim((string) preg_replace('#[\\\\/:*?"<>|\x00-\x1f]+#', '', $base));
 
         $key = mb_strtolower($base);

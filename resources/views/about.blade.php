@@ -23,6 +23,7 @@
         <ul>
             <li>Two tabs: <strong>Contract</strong> (SC Contract, scanned) and <strong>RFP</strong> (Request for Personnel).</li>
             <li>The service contractor is chosen from the accounts that have an ID number. The list shows the contractor's name and <em>ID Number</em> in separate columns, together with the position, year and contract period (from and to dates inside the chosen year).</li>
+            <li>An RFP is added by choosing its <strong>Type</strong> first: <em>Renewal</em>, <em>Replacement</em> or <em>New Vacancy</em>. For a Renewal or a Replacement you then select the service contractor; for a New Vacancy the contractor box stays disabled because nobody has been hired yet. After that come the position, the year and the RFP period. The RFP tab can also be filtered by type.</li>
             <li>Search by contractor name or ID number, filter by contractor and year, and sort the list by clicking any column header.</li>
             <li>Tick the files you want (or the box in the header to select all on the page) and press <strong>Download selected (ZIP)</strong> to get them in one file. <span class="badge badge--preview">Preview</span> is purple and <span class="badge badge--download">Download</span> is green.</li>
             <li>A User account only sees the contracts and RFPs filed under their own name.</li>
