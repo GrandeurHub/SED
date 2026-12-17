@@ -6,6 +6,7 @@ use App\Models\ContractPosition;
 use App\Models\Document;
 use App\Models\User;
 use App\Services\DocumentStorage;
+use App\Support\PerPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -85,7 +86,7 @@ class ContractController extends Controller
             ->orderBy('contractor_name')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->paginate(12)
+            ->paginate(PerPage::from($request))
             ->withQueryString();
 
         return view('contracts.index', [
@@ -94,6 +95,16 @@ class ContractController extends Controller
             'documents' => $documents,
             'contractors' => $contractors,
             'canFilterContractor' => ! $ownOnly,
+            'perPage' => PerPage::from($request),
+            // Deleted contracts of this tab, for the Restore button (Super Administrators and Administrators).
+            'deletedDocuments' => $user->canManageFiles()
+                ? Document::onlyTrashed()
+                    ->where('module', Document::MODULE_CONTRACT)
+                    ->where('category', $type)
+                    ->with('contractorUser')
+                    ->orderByDesc('deleted_at')
+                    ->get()
+                : collect(),
             // Only accounts with an ID number can be chosen as service contractors.
             'serviceContractors' => User::query()->contractors()->get(),
             'positions' => ContractPosition::names(),

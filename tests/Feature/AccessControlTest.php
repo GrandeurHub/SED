@@ -187,7 +187,8 @@ class AccessControlTest extends TestCase
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
 
-        \App\Models\InventoryPerson::create(['name' => 'Maria Santos', 'type' => 'co_accountable']);
+        $this->staff('Alice', 'B.', 'Mataia', User::EMPLOYMENT_PERMANENT);
+        $this->staff('Maria', null, 'Santos', User::EMPLOYMENT_CONTRACT);
 
         $this->actingAs($admin)->post('/inventory', [
             'barcode_number' => 'SED-0002',
@@ -218,6 +219,8 @@ class AccessControlTest extends TestCase
     public function test_it_equipment_sets_keep_their_assigned_components(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $this->staff('Aileen', 'C.', 'Litonjua', User::EMPLOYMENT_PERMANENT);
+        $this->staff('Alice', 'B.', 'Mataia', User::EMPLOYMENT_PERMANENT);
 
         $this->actingAs($admin)->post('/inventory', [
             'item_name' => 'Desktop Set',
@@ -281,48 +284,86 @@ class AccessControlTest extends TestCase
             ->assertSee('Desk')->assertDontSee('Printer');
     }
 
-    public function test_only_admins_manage_the_accountable_lists(): void
+    /** An active account that is labeled Permanent Employee or Contract of Service. */
+    private function staff(string $first, ?string $middle, string $last, ?string $type): User
+    {
+        return User::factory()->create([
+            'first_name' => $first, 'middle_name' => $middle, 'last_name' => $last,
+            'role' => User::ROLE_USER, 'employment_type' => $type,
+        ]);
+    }
+
+    public function test_accounts_can_be_labeled_permanent_employee_or_contract_of_service(): void
+    {
+        $super = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+        $payload = fn (array $extra = []) => array_merge([
+            'first_name' => 'Ana', 'last_name' => 'Reyes', 'email' => 'ana@example.com', 'role' => 'user',
+            'password' => 'password123', 'password_confirmation' => 'password123',
+        ], $extra);
+
+        $this->actingAs($super)->post('/accounts', $payload(['employment_type' => 'permanent']))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('users', ['email' => 'ana@example.com', 'employment_type' => 'permanent']);
+
+        // Only the two labels are accepted, and it can be left empty.
+        $this->actingAs($super)->post('/accounts', $payload(['email' => 'x@example.com', 'employment_type' => 'intern']))->assertSessionHasErrors('employment_type');
+        $this->actingAs($super)->post('/accounts', $payload(['email' => 'blank@example.com', 'first_name' => 'Blank']))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('users', ['email' => 'blank@example.com', 'employment_type' => null]);
+
+        $ana = User::where('email', 'ana@example.com')->firstOrFail();
+        $this->actingAs($super)->put('/accounts/'.$ana->id, [
+            'first_name' => 'Ana', 'last_name' => 'Reyes', 'email' => 'ana@example.com', 'role' => 'user', 'employment_type' => 'contract_of_service',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('Contract of Service', $ana->fresh()->employment_label);
+
+        // The list shows the label and can be sorted by it.
+        $this->actingAs($super)->get('/accounts')->assertOk()
+            ->assertSee('Contract of Service')->assertSee('Not set')->assertSee('sort=employment', false)->assertSee('Employment type');
+        $this->actingAs($super)->get('/accounts?sort=employment&direction=asc')->assertOk();
+    }
+
+    public function test_inventory_names_come_from_the_account_employment_type(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
-        $user = User::factory()->create(['role' => User::ROLE_USER]);
+        $employee = $this->staff('Juan', 'D.', 'Dela Cruz', User::EMPLOYMENT_PERMANENT);
+        $this->staff('Pedro', null, 'Reyes', User::EMPLOYMENT_CONTRACT);
+        $this->staff('Nora', null, 'Unlabeled', null);
+        $gone = $this->staff('Gone', null, 'Person', User::EMPLOYMENT_PERMANENT);
+        $gone->delete();
 
-        $this->actingAs($user)->post('/inventory/people', ['name' => 'Juan Dela Cruz', 'type' => 'accountable'])->assertForbidden();
+        $this->assertSame(['Juan D. Dela Cruz'], User::inventoryNames(User::EMPLOYMENT_PERMANENT));
+        $this->assertSame(['Pedro Reyes'], User::inventoryNames(User::EMPLOYMENT_CONTRACT));
 
-        $this->actingAs($admin)->post('/inventory/people', ['name' => 'Juan  Dela Cruz', 'type' => 'accountable'])->assertSessionHasNoErrors();
-        $this->actingAs($admin)->post('/inventory/people', ['name' => 'Pedro Reyes', 'type' => 'co_accountable'])->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('inventory_people', ['name' => 'Juan Dela Cruz', 'type' => 'accountable']);
-        $this->assertDatabaseHas('inventory_people', ['name' => 'Pedro Reyes', 'type' => 'co_accountable']);
+        // The form lists the Permanent Employees under Accountable and Contract of Service under Co-Accountable.
+        $page = $this->actingAs($admin)->get('/inventory')->assertOk();
+        $page->assertSee('Juan D. Dela Cruz')->assertSee('Pedro Reyes')
+            ->assertDontSee('Unlabeled')->assertDontSee('Gone Person')
+            ->assertDontSee('Manage people');
 
-        // A type is required, and duplicates are refused regardless of letter case or type.
-        $this->actingAs($admin)->post('/inventory/people', ['name' => 'Someone New'])->assertSessionHasErrors('type');
-        $this->actingAs($admin)->post('/inventory/people', ['name' => 'juan dela cruz', 'type' => 'co_accountable'])->assertSessionHasErrors('name');
+        $item = fn (array $extra) => array_merge(['item_name' => 'Monitor', 'category' => 'IT Equipment', 'quantity' => 1, 'item_condition' => 'Serviceable'], $extra);
 
-        // Each name only fits its own dropdown: employees are Accountable, contractors are Co-Accountable.
-        $this->actingAs($admin)->post('/inventory', [
-            'item_name' => 'Monitor', 'category' => 'IT Equipment', 'quantity' => 1, 'item_condition' => 'Serviceable',
-            'accountable' => 'Juan Dela Cruz', 'co_accountable' => 'Pedro Reyes',
-        ])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/inventory', $item(['accountable' => 'Juan D. Dela Cruz', 'co_accountable' => 'Pedro Reyes']))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('inventory_items', ['item_name' => 'Monitor', 'accountable' => 'Juan D. Dela Cruz', 'co_accountable' => 'Pedro Reyes']);
 
-        $this->actingAs($admin)->post('/inventory', [
-            'item_name' => 'Mouse', 'category' => 'IT Equipment', 'quantity' => 1, 'item_condition' => 'Serviceable',
-            'accountable' => 'Pedro Reyes',
-        ])->assertSessionHasErrors('accountable');
+        // Each name only fits its own box; unlabeled and deleted accounts cannot be chosen.
+        $this->actingAs($admin)->post('/inventory', $item(['accountable' => 'Pedro Reyes']))->assertSessionHasErrors('accountable');
+        $this->actingAs($admin)->post('/inventory', $item(['co_accountable' => 'Juan D. Dela Cruz']))->assertSessionHasErrors('co_accountable');
+        $this->actingAs($admin)->post('/inventory', $item(['accountable' => 'Nora Unlabeled']))->assertSessionHasErrors('accountable');
+        $this->actingAs($admin)->post('/inventory', $item(['accountable' => 'Gone Person']))->assertSessionHasErrors('accountable');
 
-        $this->actingAs($admin)->post('/inventory', [
-            'item_name' => 'Keyboard', 'category' => 'IT Equipment', 'quantity' => 1, 'item_condition' => 'Serviceable',
-            'co_accountable' => 'Juan Dela Cruz',
-        ])->assertSessionHasErrors('co_accountable');
+        // Parts of a set can go to either kind of person.
+        $this->actingAs($admin)->post('/inventory', $item(['item_name' => 'Desktop Set', 'unit' => 'Set', 'components' => [
+            ['name' => 'Monitor', 'accountable' => 'Pedro Reyes'], ['name' => 'Mouse', 'accountable' => 'Juan D. Dela Cruz'],
+        ]]))->assertSessionHasNoErrors();
 
-        // Removing a name keeps existing records but it can no longer be picked for new ones.
-        $person = \App\Models\InventoryPerson::where('name', 'Pedro Reyes')->firstOrFail();
-        $this->actingAs($user)->delete('/inventory/people/'.$person->id)->assertForbidden();
-        $this->actingAs($admin)->delete('/inventory/people/'.$person->id)->assertRedirect();
+        // Changing the label of an account only affects new choices: the record keeps its name.
+        $employee->update(['employment_type' => null]);
+        $record = \App\Models\InventoryItem::where('item_name', 'Monitor')->firstOrFail();
+        $this->actingAs($admin)->put('/inventory/'.$record->id, $item(['accountable' => 'Juan D. Dela Cruz', 'co_accountable' => 'Pedro Reyes', 'remarks' => 'checked']))
+            ->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/inventory', $item(['item_name' => 'Webcam', 'accountable' => 'Juan D. Dela Cruz']))->assertSessionHasErrors('accountable');
 
-        $this->assertDatabaseHas('inventory_items', ['item_name' => 'Monitor', 'co_accountable' => 'Pedro Reyes']);
-        $this->actingAs($admin)->post('/inventory', [
-            'item_name' => 'Webcam', 'category' => 'IT Equipment', 'quantity' => 1, 'item_condition' => 'Serviceable',
-            'co_accountable' => 'Pedro Reyes',
-        ])->assertSessionHasErrors('co_accountable');
+        // The old "Manage people" page and its routes are gone.
+        $this->assertContains($this->actingAs($admin)->post('/inventory/people', ['name' => 'Someone', 'type' => 'accountable'])->getStatusCode(), [404, 405]);
     }
 
     public function test_contractors_come_from_accounts_that_have_an_id_number(): void
@@ -758,5 +799,98 @@ class AccessControlTest extends TestCase
             ->assertSee('Grandeur S. Cargamento')
             ->assertSee('Project Titles')
             ->assertSee('Download selected (ZIP)');
+    }
+
+    public function test_contract_and_inventory_lists_have_rows_per_page_choices(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $contractor = User::factory()->create(['first_name' => 'Zharen', 'last_name' => 'Borja', 'id_number' => '21-0126']);
+
+        foreach (range(1, 12) as $number) {
+            $this->contractFor($contractor, ['title' => 'File '.$number]);
+            \App\Models\InventoryItem::create([
+                'item_name' => 'Item '.$number, 'category' => 'Office Equipment', 'quantity' => 1, 'item_condition' => 'Serviceable',
+            ]);
+        }
+
+        // Ten rows by default, 20 / 50 / 100 on request, and anything else falls back to ten.
+        $this->assertSame(10, substr_count($this->actingAs($admin)->get('/contracts/rfp')->assertOk()->getContent(), 'data-ext="'));
+        $this->assertSame(12, substr_count($this->actingAs($admin)->get('/contracts/rfp?per_page=20')->getContent(), 'data-ext="'));
+        $this->assertSame(10, substr_count($this->actingAs($admin)->get('/contracts/rfp?per_page=7')->getContent(), 'data-ext="'));
+
+        $this->assertSame(10, substr_count($this->actingAs($admin)->get('/inventory')->assertOk()->getContent(), 'data-resource-edit="inventory-modal"'));
+        $this->assertSame(12, substr_count($this->actingAs($admin)->get('/inventory?per_page=50')->getContent(), 'data-resource-edit="inventory-modal"'));
+        $this->actingAs($admin)->get('/inventory')->assertSee('Rows per page');
+    }
+
+    public function test_inventory_shows_last_updated_and_the_property_map(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $set = \App\Models\InventoryItem::create([
+            'item_name' => 'Desktop Set', 'category' => 'IT Equipment', 'unit' => 'Set', 'quantity' => 1, 'item_condition' => 'Serviceable',
+        ]);
+        \Illuminate\Support\Facades\DB::table('inventory_items')->where('id', $set->id)->update(['updated_at' => '2020-01-01 08:00:00']);
+
+        $this->actingAs($admin)->get('/inventory')->assertOk()
+            ->assertSeeInOrder(['Acquired', 'Last updated'])
+            ->assertSee('Jan 01, 2020')
+            ->assertSee('Download map')
+            ->assertSee('sed-property-map.png');
+
+        // Changing only the parts of a set also moves the date.
+        $this->actingAs($admin)->put('/inventory/'.$set->id, [
+            'item_name' => 'Desktop Set', 'category' => 'IT Equipment', 'unit' => 'Set', 'quantity' => 1, 'item_condition' => 'Serviceable',
+            'components' => [['name' => 'Monitor', 'accountable' => '']],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertGreaterThan(2020, $set->fresh()->updated_at->year);
+        $this->assertFileExists(public_path('images/sed-property-map.png'));
+    }
+
+    public function test_deleted_contracts_can_be_restored(): void
+    {
+        Storage::fake('local');
+        $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $member = User::factory()->create(['role' => User::ROLE_USER]);
+        $contractor = User::factory()->create(['first_name' => 'Zharen', 'last_name' => 'Borja', 'id_number' => '21-0126']);
+        $contract = $this->contractFor($contractor, ['title' => 'Signed scan']);
+
+        // Only a Super Administrator deletes, and the file itself is kept.
+        $this->actingAs($admin)->delete('/documents/'.$contract->id)->assertForbidden();
+        $this->actingAs($superAdmin)->delete('/documents/'.$contract->id)->assertRedirect();
+        $this->assertSoftDeleted('documents', ['id' => $contract->id]);
+        Storage::disk('local')->assertExists('documents/contract/test.pdf');
+
+        // It is gone from the list but offered in the Restore window.
+        $this->actingAs($admin)->get('/contracts/rfp')->assertOk()
+            ->assertSee('Restore deleted RFP')
+            ->assertSee('Borja, Zharen')
+            ->assertSee('scan.pdf');
+
+        $this->actingAs($member)->post('/documents/'.$contract->id.'/restore')->assertForbidden();
+        $this->actingAs($admin)->post('/documents/'.$contract->id.'/restore')->assertRedirect();
+        $this->assertNotSoftDeleted('documents', ['id' => $contract->id]);
+
+        // Project files are not restorable: deleting one removes it for good.
+        Storage::disk('local')->put('documents/project/gone.pdf', 'pdf');
+        $projectFile = \App\Models\Document::create([
+            'module' => 'project', 'project_code' => 'TSE-000-000', 'category' => 'protocol', 'title' => 'Gone',
+            'original_name' => 'gone.pdf', 'path' => 'documents/project/gone.pdf', 'extension' => 'pdf', 'size' => 3,
+        ]);
+        $this->actingAs($superAdmin)->delete('/documents/'.$projectFile->id)->assertRedirect();
+        $this->assertDatabaseMissing('documents', ['id' => $projectFile->id]);
+        Storage::disk('local')->assertMissing('documents/project/gone.pdf');
+        $this->actingAs($admin)->post('/documents/'.$projectFile->id.'/restore')->assertNotFound();
+    }
+
+    public function test_account_pages_use_the_inactive_accounts_label(): void
+    {
+        $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+
+        $this->actingAs($superAdmin)->get('/accounts')->assertOk()->assertSee('Inactive accounts')->assertDontSee('Inactive List');
+        $this->actingAs($superAdmin)->get('/accounts/inactive')->assertOk()->assertSee('Inactive accounts')->assertDontSee('Inactive List');
     }
 }

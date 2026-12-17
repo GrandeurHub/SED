@@ -3,13 +3,13 @@
 
 @section('content')
     <div class="page-head">
-        <div><h1>Account Management</h1><p class="muted">Create, update and delete system accounts. Deleted accounts go to the Inactive List.</p></div>
+        <div><h1>Account Management</h1><p class="muted">Create, update and delete system accounts. Deleted accounts go to Inactive accounts.</p></div>
         <button type="button" class="btn btn--primary" data-resource-create="account-modal"><x-icon name="plus" /> New account</button>
     </div>
 
     <div class="tabs">
-        <a href="{{ route('accounts.index') }}" class="tab is-active">Active accounts</a>
-        <a href="{{ route('accounts.inactive') }}" class="tab tab--danger">Inactive List</a>
+        <a href="{{ route('accounts.index') }}" class="tab is-active">Active Accounts</a>
+        <a href="{{ route('accounts.inactive') }}" class="tab tab--danger">Inactive accounts</a>
     </div>
 
     <div class="card card--flush">
@@ -21,6 +21,7 @@
                         <th><x-sortable column="name" label="Name" default="name" default-direction="asc" /></th>
                         <th><x-sortable column="email" label="Email" default="name" default-direction="asc" /></th>
                         <th><x-sortable column="role" label="Role" default="name" default-direction="asc" /></th>
+                        <th><x-sortable column="employment" label="Employment" default="name" default-direction="asc" /></th>
                         <th>Projects</th>
                         <th><x-sortable column="created" label="Created" default="name" default-direction="asc" /></th>
                         <th class="text-right">Actions</th>
@@ -33,6 +34,13 @@
                         <td><div class="file-cell"><x-avatar :user="$user" /><span class="file-title">{{ $user->name }}</span>@if ($user->is(auth()->user()))<span class="badge badge--in-use">You</span>@endif</div></td>
                         <td>{{ $user->email }}</td>
                         <td><span class="badge badge--role-{{ $user->role }}">{{ $user->roleLabel() }}</span></td>
+                        <td>
+                            @if ($user->employment_type)
+                                <span class="badge badge--employment-{{ $user->employment_type }}">{{ $user->employment_label }}</span>
+                            @else
+                                <span class="muted small">Not set</span>
+                            @endif
+                        </td>
                         <td>
                             @if ($user->isSuperAdmin())
                                 <span class="muted small">All projects</span>
@@ -49,11 +57,11 @@
                         <td>
                             <div class="actions">
                                 <button type="button" class="btn btn--ghost btn--sm" data-resource-edit="account-modal"
-                                        data-record="{{ json_encode(['id' => $user->id, 'first_name' => $user->first_name, 'middle_name' => $user->middle_name, 'last_name' => $user->last_name, 'id_number' => $user->id_number, 'email' => $user->email, 'role' => $user->role, 'projects' => $user->projectAccess->pluck('project_code')->all()]) }}">
+                                        data-record="{{ json_encode(['id' => $user->id, 'first_name' => $user->first_name, 'middle_name' => $user->middle_name, 'last_name' => $user->last_name, 'id_number' => $user->id_number, 'email' => $user->email, 'role' => $user->role, 'employment_type' => $user->employment_type, 'projects' => $user->projectAccess->pluck('project_code')->all()]) }}">
                                     <x-icon name="edit" /> Edit
                                 </button>
                                 @unless ($user->is(auth()->user()))
-                                    <form method="POST" action="{{ route('accounts.destroy', $user) }}" data-confirm="Move {{ $user->name }} to the Inactive List? They will not be able to log in until restored.">
+                                    <form method="POST" action="{{ route('accounts.destroy', $user) }}" data-confirm="Move {{ $user->name }} to Inactive accounts? They will not be able to log in until restored.">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn--danger btn--sm" aria-label="Delete"><x-icon name="trash" /></button>
@@ -98,6 +106,15 @@
                             <option value="{{ $roleKey }}" @selected($roleKey === 'user')>{{ $roleLabel }}</option>
                         @endforeach
                     </select>
+                </label>
+                <label class="field"><span>Employment type</span>
+                    <select name="employment_type">
+                        <option value="">— Not set —</option>
+                        @foreach (\App\Models\User::EMPLOYMENT_TYPES as $typeKey => $typeLabel)
+                            <option value="{{ $typeKey }}">{{ $typeLabel }}</option>
+                        @endforeach
+                    </select>
+                    <small class="muted">In Inventory, Permanent Employees are listed under Accountable and Contract of Service under Co-Accountable. The name is saved on a record when it is chosen, so changing an account later does not change records already made.</small>
                 </label>
                 <fieldset class="project-access" data-project-access>
                     <legend>Project access</legend>

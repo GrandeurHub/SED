@@ -544,3 +544,24 @@ a.stat--category.is-active:hover { background: var(--primary); }
 .about-developer { margin: 0; }
 .badge--preview { background: #7c3aed; color: #fff; }
 .badge--download { background: #16a34a; color: #fff; }
+
+/* ---------- Rows per page, list footer ---------- */
+.list-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-top: 16px; }
+.list-footer .pagination { margin-top: 0; flex: 1; justify-content: flex-end; gap: 16px; }
+.per-page { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; }
+.per-page select { width: auto; padding: 6px 10px; }
+
+/* ---------- Contracts: Add button with Restore below it ---------- */
+.page-head__stack { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.btn--red { background: #dc2626; color: #fff; }
+.btn--red:hover { background: #b91c1c; }
+[data-theme="dark"] .btn--red { background: #ef4444; color: #fff; }
+[data-theme="dark"] .btn--red:hover { background: #dc2626; }
+.btn__count { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .25); font-size: .75rem; line-height: 20px; text-align: center; }
+
+/* ---------- Inventory map ---------- */
+.map-image { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+
+/* ---------- Employment type labels (Account Management) ---------- */
+.badge--employment-permanent { background: var(--success-soft); color: var(--success); }
+.badge--employment-contract_of_service { background: var(--warning-soft); color: var(--warning); }

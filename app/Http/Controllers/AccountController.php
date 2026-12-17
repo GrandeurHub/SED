@@ -39,6 +39,10 @@ class AccountController extends Controller
             case 'role':
                 $users->orderByRaw("CASE role WHEN 'super_admin' THEN 1 WHEN 'admin' THEN 2 ELSE 3 END ".$direction);
                 break;
+            case 'employment':
+                // Accounts without an employment type always stay at the bottom.
+                $users->orderByRaw("CASE employment_type WHEN 'permanent' THEN 1 WHEN 'contract_of_service' THEN 2 ELSE 3 END ".$direction);
+                break;
             case 'created':
                 $users->orderBy('created_at', $direction);
                 break;
@@ -76,6 +80,7 @@ class AccountController extends Controller
             'id_number' => ['nullable', 'string', 'max:50', 'unique:users,id_number'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
+            'employment_type' => ['nullable', Rule::in(array_keys(User::EMPLOYMENT_TYPES))],
             'password' => ['required', 'confirmed', Password::min(8)],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             ...$this->projectRules(),
@@ -95,6 +100,7 @@ class AccountController extends Controller
             'id_number' => ['nullable', 'string', 'max:50', Rule::unique('users', 'id_number')->ignore($user->id)],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
+            'employment_type' => ['nullable', Rule::in(array_keys(User::EMPLOYMENT_TYPES))],
             'password' => ['nullable', 'confirmed', Password::min(8)],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             'remove_avatar' => ['nullable', 'boolean'],
@@ -134,7 +140,7 @@ class AccountController extends Controller
 
         $user->delete();
 
-        return back()->with('status', $user->name.' was moved to the Inactive List.');
+        return back()->with('status', $user->name.' was moved to Inactive accounts.');
     }
 
     /**
@@ -174,7 +180,7 @@ class AccountController extends Controller
     {
         return [
             'id_number.unique' => 'That ID number already belongs to another account.',
-            'email.unique' => 'That email already belongs to an account. If it was deleted, restore it from the Inactive List.',
+            'email.unique' => 'That email already belongs to an account. If it was deleted, restore it from Inactive accounts.',
         ];
     }
 

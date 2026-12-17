@@ -2,7 +2,7 @@
 @section('title', 'Inventory')
 
 @php
-    $columnCount = 11 + (auth()->user()->canManageFiles() ? 1 : 0);
+    $columnCount = 12 + (auth()->user()->canManageFiles() ? 1 : 0);
     $canManage = auth()->user()->canManageFiles();
     $canDelete = auth()->user()->isSuperAdmin();
 @endphp
@@ -19,8 +19,8 @@
                     <a href="{{ route('inventory.export', ['format' => 'pdf'] + request()->query()) }}">PDF (.pdf)</a>
                 </div>
             </details>
+            <button type="button" class="btn btn--ghost" data-modal-open="map-modal" title="Show the map of the SED property blocks"><x-icon name="map" /> Map</button>
             @if ($canManage)
-                <button type="button" class="btn btn--orange" data-modal-open="people-modal" title="Add or remove names in the Accountable / Co-Accountable lists"><x-icon name="users" /> Manage people</button>
                 <button type="button" class="btn btn--primary" data-resource-create="inventory-modal"><x-icon name="plus" /> Add item</button>
             @endif
         </div>
@@ -76,6 +76,7 @@
                 <option value="{{ $personOption }}" @selected($coAccountable === $personOption)>{{ $personOption }}</option>
             @endforeach
         </select>
+        <input type="hidden" name="per_page" value="{{ $perPage }}">
         <input type="hidden" name="sort" value="{{ request('sort') }}">
         <input type="hidden" name="direction" value="{{ request('direction') }}">
         <button class="btn btn--primary" type="submit">Apply</button>
@@ -101,6 +102,7 @@
                         <th><x-sortable column="co_accountable" label="Co-Accountable" /></th>
                         <th><x-sortable column="item_condition" label="Condition" /></th>
                         <th><x-sortable column="date_acquired" label="Acquired" /></th>
+                        <th><x-sortable column="updated_at" label="Last updated" /></th>
                         @if ($canManage)<th class="text-right">Actions</th>@endif
                     </tr>
                     </thead>
@@ -126,6 +128,7 @@
                             <td>{{ $item->co_accountable ?? '—' }}</td>
                             <td><span class="badge badge--{{ \Illuminate\Support\Str::slug($item->item_condition) }}">{{ $item->item_condition }}</span></td>
                             <td class="nowrap">{{ $item->date_acquired?->format('M d, Y') ?? '—' }}</td>
+                            <td class="nowrap" title="{{ $item->updated_at?->format('M d, Y h:i A') }}">{{ $item->updated_at?->format('M d, Y') ?? '—' }}</td>
                             @if ($canManage)
                                 @php
                                     $record = \Illuminate\Support\Arr::only($item->toArray(), [
@@ -183,10 +186,30 @@
             </div>
         @endif
     </div>
-    {{ $items->links() }}
+    @if ($items->total() > 0)
+        <div class="list-footer">
+            @include('partials.per-page', ['perPage' => $perPage])
+            {{ $items->links() }}
+        </div>
+    @endif
 @endsection
 
 @push('modals')
+    <div class="modal modal--wide" id="map-modal" hidden>
+        <div class="modal__backdrop" data-modal-close></div>
+        <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="map-title">
+            <div class="modal__head">
+                <h3 id="map-title">SED Properties — Location by block</h3>
+                <button type="button" class="icon-btn" data-modal-close aria-label="Close"><x-icon name="x" /></button>
+            </div>
+            <img class="map-image" src="{{ asset('images/sed-property-map.png') }}" alt="Map of the SED properties by block: blocks 1A and 1B in the middle, 2 and 3 on the right, 4 to 10 along the bottom and 11 on the left">
+            <div class="modal__foot">
+                <a class="btn btn--primary" href="{{ asset('images/sed-property-map.png') }}" download="SED-Property-Map.png"><x-icon name="download" /> Download map</a>
+                <button type="button" class="btn btn--ghost" data-modal-close>Close</button>
+            </div>
+        </div>
+    </div>
+
     @if ($canManage)
         <div class="modal modal--wide" id="inventory-modal" hidden>
             <div class="modal__backdrop" data-modal-close></div>
@@ -227,12 +250,14 @@
                                 <option value="">— None —</option>
                                 @foreach ($accountables as $personOption)<option value="{{ $personOption }}">{{ $personOption }}</option>@endforeach
                             </select>
+                            @if (! count($accountables))<small class="muted">No Permanent Employee yet. Set an account's Employment type in Account Management.</small>@endif
                         </label>
                         <label class="field"><span>Co-Accountable</span>
                             <select name="co_accountable">
                                 <option value="">— None —</option>
                                 @foreach ($coAccountables as $personOption)<option value="{{ $personOption }}">{{ $personOption }}</option>@endforeach
                             </select>
+                            @if (! count($coAccountables))<small class="muted">No Contract of Service yet. Set an account's Employment type in Account Management.</small>@endif
                         </label>
                         <label class="field"><span>Condition *</span>
                             <select name="item_condition" required>@foreach ($conditions as $conditionOption)<option value="{{ $conditionOption }}" @selected($conditionOption === 'Serviceable')>{{ $conditionOption }}</option>@endforeach</select>
@@ -269,61 +294,5 @@
                 </form>
             </div>
         </div>
-
-        <div class="modal" id="people-modal" @unless (session('keep_people_open')) hidden @endunless>
-            <div class="modal__backdrop" data-modal-close></div>
-            <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="people-title">
-                <div class="modal__head">
-                    <h3 id="people-title">Accountable &amp; Co-Accountable list</h3>
-                    <button type="button" class="icon-btn" data-modal-close aria-label="Close"><x-icon name="x" /></button>
-                </div>
-                <p class="muted small"><strong>Accountable</strong> is for Permanent Employees and <strong>Co-Accountable</strong> is for Service Contractors. Names appear in the matching dropdown (set parts can go to anyone). Removing a name does not change records that already use it.</p>
-
-                <form method="POST" action="{{ route('inventory.people.store') }}" class="people-add">
-                    @csrf
-                    <select name="type" required aria-label="Type">
-                        @foreach ($personTypes as $typeKey => $typeLabel)
-                            <option value="{{ $typeKey }}">{{ $typeLabel }}</option>
-                        @endforeach
-                    </select>
-                    <input type="text" name="name" maxlength="255" required placeholder="Full name, e.g. Juan D. Dela Cruz" aria-label="New name">
-                    <button type="submit" class="btn btn--primary"><x-icon name="plus" /> Add</button>
-                </form>
-
-                @foreach ($personTypes as $typeKey => $typeLabel)
-                    @php $typeNames = $typeKey === 'accountable' ? $accountables : $coAccountables; @endphp
-                    <h4 class="people-heading">{{ $typeLabel }} <span class="muted small">· {{ count($typeNames) }}</span></h4>
-                    @if (count($typeNames))
-                        <ul class="people-list">
-                            @foreach ($typeNames as $personName)
-                                @php
-                                    $personModel = $peopleModels[$personName] ?? null;
-                                    $inUse = $peopleUsage[$personName] ?? 0;
-                                @endphp
-                                <li>
-                                    <div>
-                                        <strong>{{ $personName }}</strong>
-                                        <div class="muted small">{{ $inUse ? 'On '.$inUse.' '.\Illuminate\Support\Str::plural('record', $inUse) : 'Not used yet' }}</div>
-                                    </div>
-                                    @if ($personModel)
-                                        <form method="POST" action="{{ route('inventory.people.destroy', $personModel) }}"
-                                              data-confirm="Remove “{{ $personName }}” from the list?{{ $inUse ? ' Records that already use this name keep it.' : '' }}">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn--danger btn--sm" aria-label="Remove {{ $personName }}"><x-icon name="trash" /></button>
-                                        </form>
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ul>
-                    @else
-                        <p class="muted small">No names yet.</p>
-                    @endif
-                @endforeach
-            </div>
-        </div>
-        @if (session('keep_people_open'))
-            <script>document.body.classList.add('modal-open');</script>
-        @endif
     @endif
 @endpush

@@ -8,8 +8,11 @@
             <p class="muted">{{ auth()->user()->seesOnlyOwnContracts() ? 'Your own contracts and RFPs.' : "Contracts and RFPs of the Division's service contractors." }}</p>
         </div>
         @if (auth()->user()->canManageFiles())
-            <div class="page-head__actions">
+            <div class="page-head__stack">
                 <button type="button" class="btn btn--primary" data-modal-open="upload-modal"><x-icon name="plus" /> Add {{ $types[$type] }}</button>
+                <button type="button" class="btn btn--red" data-modal-open="restore-modal" title="Bring back a deleted {{ $types[$type] }}">
+                    <x-icon name="undo" /> Restore @if ($deletedDocuments->count())<span class="btn__count">{{ $deletedDocuments->count() }}</span>@endif
+                </button>
             </div>
         @endif
     </div>
@@ -39,6 +42,7 @@
                 <option value="{{ $yearOption }}" @selected((string) $year === (string) $yearOption)>{{ $yearOption }}</option>
             @endforeach
         </select>
+        <input type="hidden" name="per_page" value="{{ $perPage }}">
         <button class="btn btn--primary" type="submit">Apply</button>
         @if ($search !== '' || $contractor !== '' || $year !== '')
             <a class="btn btn--ghost" href="{{ route('contracts.index', $type) }}">Reset</a>
@@ -56,7 +60,12 @@
     <div class="card card--flush">
         @include('partials.documents-table', ['documents' => $documents, 'mode' => 'contract'])
     </div>
-    {{ $documents->links() }}
+    @if ($documents->total() > 0)
+        <div class="list-footer">
+            @include('partials.per-page', ['perPage' => $perPage])
+            {{ $documents->links() }}
+        </div>
+    @endif
 @endsection
 
 @push('modals')
@@ -68,5 +77,44 @@
             'serviceContractors' => $serviceContractors,
             'positions' => $positions,
         ])
+
+        <div class="modal modal--wide" id="restore-modal" @unless (session('keep_restore_open')) hidden @endunless>
+            <div class="modal__backdrop" data-modal-close></div>
+            <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="restore-title">
+                <div class="modal__head">
+                    <h3 id="restore-title">Restore deleted {{ $types[$type] }}</h3>
+                    <button type="button" class="icon-btn" data-modal-close aria-label="Close"><x-icon name="x" /></button>
+                </div>
+                @if ($deletedDocuments->isEmpty())
+                    <div class="empty">
+                        <x-icon name="file" class="icon icon--xl" />
+                        <p><strong>Nothing to restore</strong></p>
+                        <p class="muted">Deleted files of this tab will appear here.</p>
+                    </div>
+                @else
+                    <p class="muted small">Restoring puts the file back in the list with its contractor, position, year and contract period.</p>
+                    <ul class="people-list">
+                        @foreach ($deletedDocuments as $deleted)
+                            <li>
+                                <div>
+                                    <strong>{{ $deleted->contractor_full_name }}</strong>
+                                    <div class="muted small">
+                                        {{ $deleted->contractor_id_number_label }} · {{ $deleted->position ?? 'No position' }} · {{ $deleted->year }} · {{ $deleted->period_label }}
+                                    </div>
+                                    <div class="muted small">{{ $deleted->original_name }} · deleted {{ $deleted->deleted_at->format('M d, Y h:i A') }}</div>
+                                </div>
+                                <form method="POST" action="{{ route('documents.restore', $deleted) }}">
+                                    @csrf
+                                    <button type="submit" class="btn btn--red btn--sm"><x-icon name="undo" /> Restore</button>
+                                </form>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        </div>
+        @if (session('keep_restore_open'))
+            <script>document.body.classList.add('modal-open');</script>
+        @endif
     @endif
 @endpush

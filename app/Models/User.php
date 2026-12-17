@@ -25,6 +25,15 @@ class User extends Authenticatable
         self::ROLE_USER => 'User',
     ];
 
+    public const EMPLOYMENT_PERMANENT = 'permanent';
+    public const EMPLOYMENT_CONTRACT = 'contract_of_service';
+
+    /** Shown in Account Management. Permanent Employees are the Accountable in Inventory, Contract of Service the Co-Accountable. */
+    public const EMPLOYMENT_TYPES = [
+        self::EMPLOYMENT_PERMANENT => 'Permanent Employee',
+        self::EMPLOYMENT_CONTRACT => 'Contract of Service',
+    ];
+
     /**
      * @var list<string>
      */
@@ -37,6 +46,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'employment_type',
         'avatar_path',
     ];
 
@@ -108,6 +118,41 @@ class User extends Authenticatable
     public function getContractorLabelAttribute(): string
     {
         return filled($this->id_number) ? $this->id_number.' | '.$this->contractor_name : $this->contractor_name;
+    }
+
+    /** "Permanent Employee", "Contract of Service" or null when it has not been set. */
+    public function getEmploymentLabelAttribute(): ?string
+    {
+        return self::EMPLOYMENT_TYPES[$this->employment_type] ?? null;
+    }
+
+    /** "Aileen C. Litonjua": the name that is saved on inventory records. */
+    public function getInventoryNameAttribute(): string
+    {
+        $parts = array_filter([trim((string) $this->first_name), $this->middle_initial, trim((string) $this->last_name)]);
+
+        return $parts === [] ? (string) $this->name : implode(' ', $parts);
+    }
+
+    /**
+     * Names for the Accountable / Co-Accountable lists of Inventory, A-Z. They come from the active accounts that
+     * were labeled with the given employment type(s); without a type, every labeled account is returned.
+     *
+     * @param  string|array<int, string>|null  $types
+     * @return array<int, string>
+     */
+    public static function inventoryNames(string|array|null $types = null): array
+    {
+        $types = $types === null ? array_keys(self::EMPLOYMENT_TYPES) : (array) $types;
+
+        return static::query()
+            ->whereIn('employment_type', $types)
+            ->get()
+            ->map(fn (User $user) => $user->inventory_name)
+            ->unique()
+            ->sort(SORT_NATURAL | SORT_FLAG_CASE)
+            ->values()
+            ->all();
     }
 
     public function projectAccess(): HasMany

@@ -56,7 +56,7 @@
 
         @if (auth()->user()->canManageFiles())
             <div class="nav__divider"></div>
-            {{-- Super Administrators open the account list; Administrators can only reach the Inactive List. --}}
+            {{-- Super Administrators open the account list; Administrators can only reach Inactive accounts. --}}
             <a href="{{ auth()->user()->isSuperAdmin() ? route('accounts.index') : route('accounts.inactive') }}"
                class="nav__item {{ request()->routeIs('accounts.*') ? 'is-active' : '' }}" title="Account Management">
                 <span class="nav__icon"><x-icon name="users" /></span><span class="nav__label">Account Management</span>

@@ -68,3 +68,11 @@ columns stay in the database (their data is kept) but are no longer shown.
 - A User only sees contracts and RFPs filed under their own account (accounts need an ID number to be chosen as a contractor).
 - My Profile shows the ID number and current position from the account's latest contract.
 - Contract list headers (Service Contractor, ID Number, Position, Year, Contract period, Size, Added, By) sort the list when clicked.
+
+## Paging, map and restoring contracts
+
+- Inventory and Contracts lists show 10 rows by default; "Rows per page" switches to 20, 50 or 100.
+- Inventory has a Last updated column (after Acquired) and a Map button that shows the SED property map with a Download map button.
+  The image is `public/images/sed-property-map.png`; replace the file to change the map.
+- A deleted Contract or RFP keeps its file. The red Restore button under Add Contract / Add RFP lists the deleted files of that tab
+  and brings them back (Super Administrator and Administrator). Run `php artisan migrate` after updating.

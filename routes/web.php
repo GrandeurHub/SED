@@ -7,7 +7,6 @@ use App\Http\Controllers\ContractPositionController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InventoryController;
-use App\Http\Controllers\InventoryPersonController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectSettingsController;
@@ -48,6 +47,10 @@ Route::middleware('auth')->group(function () {
     // Files (preview / download for everyone, delete for super administrators)
     Route::get('/documents/{document}/preview', [DocumentController::class, 'preview'])->name('documents.preview');
     Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
+    Route::post('/documents/{document}/restore', [DocumentController::class, 'restore'])
+        ->withTrashed()
+        ->middleware('role:super_admin,admin')
+        ->name('documents.restore');
     Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])
         ->middleware('role:super_admin')
         ->name('documents.destroy');
@@ -63,8 +66,6 @@ Route::middleware('auth')->group(function () {
         Route::put('/inventory/{inventoryItem}', [InventoryController::class, 'update'])->name('inventory.update');
 
         // Accountable / Co-Accountable list
-        Route::post('/inventory/people', [InventoryPersonController::class, 'store'])->name('inventory.people.store');
-        Route::delete('/inventory/people/{inventoryPerson}', [InventoryPersonController::class, 'destroy'])->name('inventory.people.destroy');
     });
     Route::delete('/inventory/{inventoryItem}', [InventoryController::class, 'destroy'])
         ->middleware('role:super_admin')

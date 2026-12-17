@@ -37,6 +37,10 @@ return [
         'rfp' => 'Add Request for Personnel (RFP)',
     ],
 
+    // Rows per page in the Inventory and Contracts lists.
+    'per_page_options' => [10, 20, 50, 100],
+    'per_page_default' => 10,
+
     'allowed_extensions' => ['pdf', 'doc', 'docx', 'xls', 'xlsx'],
 
     // Per file, in kilobytes. Remember to raise upload_max_filesize / post_max_size in php.ini too.

@@ -28,9 +28,27 @@ class DocumentController extends Controller
 
     public function destroy(Document $document): RedirectResponse
     {
+        // A deleted contract or RFP keeps its file, so it can be brought back with the Restore button.
+        if ($document->module === Document::MODULE_CONTRACT) {
+            $document->delete();
+
+            return back()->with('status', 'File deleted. You can bring it back with the Restore button.');
+        }
+
         Storage::disk('local')->delete($document->path);
-        $document->delete();
+        $document->forceDelete();
 
         return back()->with('status', 'File deleted.');
+    }
+
+    public function restore(Document $document): RedirectResponse
+    {
+        abort_unless($document->module === Document::MODULE_CONTRACT, 404);
+
+        $document->restore();
+
+        return back()
+            ->with('status', '“'.$document->title.'” was restored.')
+            ->with('keep_restore_open', true);
     }
 }

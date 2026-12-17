@@ -34,14 +34,14 @@
             <li>Condition is <span class="badge badge--serviceable">Serviceable</span> <span class="badge badge--unserviceable">Unserviceable</span> <span class="badge badge--under-repair">Under Repair</span> or <span class="badge badge--for-repair">For Repair</span>.</li>
             <li>Boxes at the top show each category (click one to filter). Search, filter by category, condition, accountable, co-accountable and location, and sort by any column.</li>
             <li>IT Equipment recorded as a <strong>Set</strong> (for example a Desktop Set) can list its parts, and each part can be assigned to a different person.</li>
-            <li>Accountable and co-accountable names come from lists that Administrators maintain through <strong>Manage people</strong>.</li>
+            <li>Accountable and Co-Accountable names come from the accounts. An account labeled <strong>Permanent Employee</strong> is listed under Accountable, and one labeled <strong>Contract of Service</strong> under Co-Accountable. Set the label in Account Management; an account with no label is not listed.</li>
             <li>The current list can be <strong>printed</strong> or exported to <strong>Excel</strong> or <strong>PDF</strong>, with the filters and sorting you chose.</li>
         </ul>
 
         <h3>Accounts</h3>
         <ul>
-            <li>A Super Administrator creates and edits accounts with first name, middle name, last name, ID number, email, role and the projects the account can open. The list can be sorted by clicking the ID No., Name, Email, Role or Created header.</li>
-            <li>Deleted accounts move to the <strong>Inactive List</strong>, where a Super Administrator or Administrator can restore them.</li>
+            <li>A Super Administrator creates and edits accounts with first name, middle name, last name, ID number, email, role, <strong>employment type</strong> (Permanent Employee or Contract of Service) and the projects the account can open. The list can be sorted by clicking the ID No., Name, Email, Role, Employment or Created header.</li>
+            <li>Deleted accounts move to <strong>Inactive accounts</strong>, where a Super Administrator or Administrator can restore them.</li>
             <li><strong>My Profile</strong> lets everyone change their photo, and shows their ID number and current position taken from their latest contract.</li>
             <li><strong>Settings</strong> has two pages: <strong>Add Position</strong>, the list of positions used on contracts and RFPs, and <strong>Project Titles</strong>, the code and title of each project.</li>
         </ul>
@@ -70,11 +70,11 @@
                 <tr><td>View contracts and RFPs</td><td>All</td><td>All</td><td>Own only</td></tr>
                 <tr><td>Add contracts and RFPs</td><td>Yes</td><td>Yes</td><td>No</td></tr>
                 <tr><td>View, print and export inventory</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
-                <tr><td>Add and edit inventory, manage accountable names</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+                <tr><td>Add and edit inventory</td><td>Yes</td><td>Yes</td><td>No</td></tr>
                 <tr><td>Delete inventory records</td><td>Yes</td><td>No</td><td>No</td></tr>
                 <tr><td>Settings (positions, project codes and titles)</td><td>Yes</td><td>Yes</td><td>No</td></tr>
                 <tr><td>Create, edit and delete accounts, assign projects</td><td>Yes</td><td>No</td><td>No</td></tr>
-                <tr><td>Restore accounts from the Inactive List</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+                <tr><td>Restore accounts from Inactive accounts</td><td>Yes</td><td>Yes</td><td>No</td></tr>
                 <tr><td>Change own profile photo</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
                 </tbody>
             </table>

@@ -1,15 +1,15 @@
 @extends('layouts.app')
-@section('title', 'Inactive List')
+@section('title', 'Inactive accounts')
 
 @section('content')
     <div class="page-head">
-        <div><h1>Inactive List</h1><p class="muted">Deleted accounts. Restore one to let that person log in again.</p></div>
+        <div><h1>Inactive Accounts</h1><p class="muted">Deleted accounts. Restore one to let that person log in again.</p></div>
     </div>
 
     @if (auth()->user()->isSuperAdmin())
         <div class="tabs">
             <a href="{{ route('accounts.index') }}" class="tab">Active accounts</a>
-            <a href="{{ route('accounts.inactive') }}" class="tab tab--danger is-active">Inactive List <span class="tab__count">{{ $users->count() }}</span></a>
+            <a href="{{ route('accounts.inactive') }}" class="tab tab--danger is-active">Inactive accounts <span class="tab__count">{{ $users->count() }}</span></a>
         </div>
     @endif
 

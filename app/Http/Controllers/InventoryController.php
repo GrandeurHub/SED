@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\InventoryItem;
-use App\Models\InventoryPerson;
+use App\Models\User;
 use App\Services\PdfTable;
 use App\Services\XlsxWriter;
+use App\Support\PerPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class InventoryController extends Controller
 {
     private const SORTABLE = [
         'barcode_number', 'item_name', 'category', 'quantity', 'unit_cost', 'total_cost',
-        'location', 'accountable', 'co_accountable', 'item_condition', 'date_acquired',
+        'location', 'accountable', 'co_accountable', 'item_condition', 'date_acquired', 'updated_at',
     ];
 
     public function index(Request $request): View
@@ -35,11 +36,12 @@ class InventoryController extends Controller
 
         $items = $this->sorted(clone $filtered, $request)
             ->with('components')
-            ->paginate(15)
+            ->paginate(PerPage::from($request))
             ->withQueryString();
 
         return view('inventory.index', [
             'items' => $items,
+            'perPage' => PerPage::from($request),
             'categoryStats' => $categoryStats,
             'search' => trim((string) $request->query('q', '')),
             'category' => (string) $request->query('category', ''),
@@ -50,12 +52,10 @@ class InventoryController extends Controller
             'categories' => InventoryItem::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
             'locations' => InventoryItem::query()->whereNotNull('location')->distinct()->orderBy('location')->pluck('location'),
             'conditions' => config('sed.inventory.conditions'),
-            'accountables' => $accountables = InventoryPerson::names(InventoryPerson::TYPE_ACCOUNTABLE),
-            'coAccountables' => $coAccountables = InventoryPerson::names(InventoryPerson::TYPE_CO_ACCOUNTABLE),
-            'people' => InventoryPerson::names(),
-            'peopleModels' => InventoryPerson::query()->get()->keyBy('name'),
-            'personTypes' => InventoryPerson::TYPES,
-            'peopleUsage' => $this->peopleUsage(),
+            // Names come from Account Management: Permanent Employee = Accountable, Contract of Service = Co-Accountable.
+            'accountables' => $accountables = User::inventoryNames(User::EMPLOYMENT_PERMANENT),
+            'coAccountables' => $coAccountables = User::inventoryNames(User::EMPLOYMENT_CONTRACT),
+            'people' => User::inventoryNames(),
             // Filters also list people who are on older records but were removed from the list.
             'accountableFilter' => $this->filterOptions($accountables, 'accountable'),
             'coAccountableFilter' => $this->filterOptions($coAccountables, 'co_accountable'),
@@ -206,6 +206,8 @@ class InventoryController extends Controller
         DB::transaction(function () use ($inventoryItem, $validated) {
             $inventoryItem->update(Arr::except($validated, ['components']));
             $this->syncComponents($inventoryItem, $validated);
+            // Changing only the parts of a set must also move the "Last updated" date.
+            $inventoryItem->touch();
         });
 
         return back()->with('status', 'Inventory item updated.');
@@ -288,25 +290,6 @@ class InventoryController extends Controller
     }
 
     /**
-     * How many items each person is currently named on (as Accountable or Co-Accountable).
-     *
-     * @return array<string, int>
-     */
-    private function peopleUsage(): array
-    {
-        $usage = [];
-        foreach (['accountable', 'co_accountable'] as $column) {
-            InventoryItem::query()->whereNotNull($column)->groupBy($column)
-                ->selectRaw("{$column} as name, count(*) as total")->get()
-                ->each(function ($row) use (&$usage) {
-                    $usage[$row->name] = ($usage[$row->name] ?? 0) + (int) $row->total;
-                });
-        }
-
-        return $usage;
-    }
-
-    /**
      * @param  Builder<InventoryItem>  $query
      * @return Builder<InventoryItem>
      */
@@ -356,11 +339,11 @@ class InventoryController extends Controller
      */
     private function allowedPeople(?InventoryItem $inventoryItem, string $field): array
     {
-        // Accountable = Permanent Employees, Co-Accountable = Service Contractors; set parts can go to anyone on the list.
+        // Accountable = Permanent Employee accounts, Co-Accountable = Contract of Service accounts; set parts can go to either.
         [$names, $kept] = match ($field) {
-            'accountable' => [InventoryPerson::names(InventoryPerson::TYPE_ACCOUNTABLE), [$inventoryItem?->accountable]],
-            'co_accountable' => [InventoryPerson::names(InventoryPerson::TYPE_CO_ACCOUNTABLE), [$inventoryItem?->co_accountable]],
-            default => [InventoryPerson::names(), $inventoryItem ? $inventoryItem->components->pluck('accountable')->all() : []],
+            'accountable' => [User::inventoryNames(User::EMPLOYMENT_PERMANENT), [$inventoryItem?->accountable]],
+            'co_accountable' => [User::inventoryNames(User::EMPLOYMENT_CONTRACT), [$inventoryItem?->co_accountable]],
+            default => [User::inventoryNames(), $inventoryItem ? $inventoryItem->components->pluck('accountable')->all() : []],
         };
 
         return array_values(array_filter([...$names, ...$kept], fn ($name) => filled($name)));
