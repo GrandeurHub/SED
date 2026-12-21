@@ -1,7 +1,10 @@
-{{-- Expects $action and optional $modalTitle, $withContractFields, $withRequestType, $requestTypes, $periodLabel, $withPpmpFields, $serviceContractors, $positions --}}
+{{-- Expects $action and optional $modalTitle, $withContractFields, $withRequestType, $requestTypes, $periodLabel, $withPpmpFields, $withTitleField, $withLegalFields, $serviceContractors, $positions --}}
 @php
     $withContractFields = $withContractFields ?? false;
     $withPpmpFields = $withPpmpFields ?? false;
+    $withTitleField = $withTitleField ?? false;   // Proposal and Reports
+    $withLegalFields = $withLegalFields ?? false; // Type of Document (MOA, LOA, MOU)
+    $singleFile = $withPpmpFields || $withTitleField;
     $withRequestType = ($withRequestType ?? false) && $withContractFields;
     $requestTypes = $requestTypes ?? [];
     $periodLabel = $periodLabel ?? 'Contract period';
@@ -76,6 +79,23 @@
                 </div>
                 <p class="muted small">Pick the month and day on the calendar. The calendar only allows dates within the year above.</p>
             @endif
+            @if ($withLegalFields)
+                <label class="field">
+                    <span>Type of Document</span>
+                    <select name="document_type" required>
+                        <option value="">— Select type of document —</option>
+                        @foreach (config('sed.legal_types') as $typeCode => $typeLabel)
+                            <option value="{{ $typeCode }}" @selected(old('document_type') === $typeCode)>{{ $typeLabel }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @endif
+            @if ($withTitleField)
+                <label class="field">
+                    <span>Title</span>
+                    <input type="text" name="title" maxlength="255" required placeholder="Title of the file" value="{{ old('title') }}">
+                </label>
+            @endif
             @if ($withPpmpFields)
                 <label class="field">
                     <span>Title</span>
@@ -89,8 +109,8 @@
                 </div>
             @endif
             <label class="field">
-                <span>{{ $withPpmpFields ? 'File' : 'Files' }} <small class="muted">(PDF, Word or Excel — up to {{ round(config('sed.max_upload_kilobytes') / 1024) }} MB each)</small></span>
-                <input type="file" name="files[]" @unless ($withPpmpFields) multiple @endunless required accept=".pdf,.doc,.docx,.xls,.xlsx">
+                <span>{{ $singleFile ? 'File' : 'Files' }} <small class="muted">(PDF, Word or Excel — up to {{ round(config('sed.max_upload_kilobytes') / 1024) }} MB each)</small></span>
+                <input type="file" name="files[]" @unless ($singleFile) multiple @endunless required accept=".pdf,.doc,.docx,.xls,.xlsx">
             </label>
             <div class="modal__foot">
                 <button type="button" class="btn btn--ghost" data-modal-close>Cancel</button>

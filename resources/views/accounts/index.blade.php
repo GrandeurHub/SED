@@ -17,13 +17,13 @@
             <table class="table">
                 <thead>
                     <tr>
-                        <th><x-sortable column="id" label="ID No." default="name" default-direction="asc" /></th>
-                        <th><x-sortable column="name" label="Name" default="name" default-direction="asc" /></th>
-                        <th><x-sortable column="email" label="Email" default="name" default-direction="asc" /></th>
-                        <th><x-sortable column="role" label="Role" default="name" default-direction="asc" /></th>
-                        <th><x-sortable column="employment" label="Employment" default="name" default-direction="asc" /></th>
+                        <th><x-sortable column="id" label="ID No." default="role" default-direction="asc" /></th>
+                        <th><x-sortable column="name" label="Name" default="role" default-direction="asc" /></th>
+                        <th><x-sortable column="email" label="Email" default="role" default-direction="asc" /></th>
+                        <th><x-sortable column="role" label="Role" default="role" default-direction="asc" /></th>
+                        <th><x-sortable column="employment" label="Employment" default="role" default-direction="asc" /></th>
                         <th>Projects</th>
-                        <th><x-sortable column="created" label="Created" default="name" default-direction="asc" /></th>
+                        <th><x-sortable column="created" label="Created" default="role" default-direction="asc" /></th>
                         <th class="text-right">Actions</th>
                     </tr>
                 </thead>

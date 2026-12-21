@@ -26,7 +26,8 @@ class AccountController extends Controller
 
         $users = User::query()->with('projectAccess');
 
-        // The list can be sorted by clicking the column headers. Without one it is A–Z by last name.
+        // The list can be sorted by clicking the column headers. Without one it is by role:
+        // Super Administrators first, then Administrators, then Users (each group A–Z by last name).
         switch ($sort) {
             case 'id':
                 // Accounts without an ID number always stay at the bottom.
@@ -46,8 +47,11 @@ class AccountController extends Controller
             case 'created':
                 $users->orderBy('created_at', $direction);
                 break;
-            default:
+            case 'name':
                 $users->orderByRaw('LOWER(last_name) '.$direction)->orderByRaw('LOWER(first_name) '.$direction);
+                break;
+            default:
+                $users->orderByRaw("CASE role WHEN 'super_admin' THEN 1 WHEN 'admin' THEN 2 ELSE 3 END");
         }
 
         $users->orderByRaw('LOWER(last_name)')->orderByRaw('LOWER(first_name)')->orderBy('name');

@@ -23,6 +23,16 @@ return [
         'legal' => 'Legal',
     ],
 
+    // Type of Document chosen when a file is added to the Legal tab (code => label).
+    'legal_types' => [
+        'MOA' => 'MOA (Memorandum of Agreement)',
+        'LOA' => 'LOA (Letter of Agreement)',
+        'MOU' => 'MOU (Memorandum of Understanding)',
+    ],
+
+    // Tabs where each file is added one at a time with its own title (PPMP also asks for a year).
+    'titled_categories' => ['ppmp', 'proposal', 'reports'],
+
     /*
     | Service Contractor documents (slug => label).
     */

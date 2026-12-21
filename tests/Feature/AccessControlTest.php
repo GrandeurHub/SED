@@ -675,8 +675,11 @@ class AccessControlTest extends TestCase
         User::factory()->create(['role' => User::ROLE_USER, 'first_name' => 'Al', 'last_name' => 'Aaa', 'email' => 'zzz@example.com', 'id_number' => '20-0002']);
         User::factory()->create(['role' => User::ROLE_ADMIN, 'first_name' => 'Zed', 'last_name' => 'Zzz', 'email' => 'aaa@example.com', 'id_number' => '20-0001']);
 
+        // Without a chosen sort: Super Administrators first, then Administrators, then Users.
         $this->actingAs($super)->get('/accounts')->assertOk()
             ->assertSee('sort=email', false)
+            ->assertSeeInOrder(['Mid Mmm', 'Zed Zzz', 'Al Aaa']);
+        $this->actingAs($super)->get('/accounts?sort=name&direction=asc')->assertOk()
             ->assertSeeInOrder(['Al Aaa', 'Mid Mmm', 'Zed Zzz']);
         $this->actingAs($super)->get('/accounts?sort=name&direction=desc')->assertOk()
             ->assertSeeInOrder(['Zed Zzz', 'Mid Mmm', 'Al Aaa']);
@@ -950,5 +953,63 @@ class AccessControlTest extends TestCase
         $this->assertTrue($zip->open($response->baseResponse->getFile()->getPathname()));
         $this->assertStringStartsWith('New Vacancy - 2026', $zip->getNameIndex(0));
         $zip->close();
+    }
+
+    public function test_legal_files_need_a_type_of_document(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $this->grantProjects($admin, ['TSE-100-000']);
+        $file = fn () => [UploadedFile::fake()->create('agreement.pdf', 10, 'application/pdf')];
+
+        $this->actingAs($admin)->post('/projects/TSE-100-000/legal/files', ['files' => $file()])
+            ->assertSessionHasErrors('document_type');
+        $this->actingAs($admin)->post('/projects/TSE-100-000/legal/files', ['document_type' => 'XYZ', 'files' => $file()])
+            ->assertSessionHasErrors('document_type');
+
+        $this->actingAs($admin)->post('/projects/TSE-100-000/legal/files', ['document_type' => 'MOU', 'files' => $file()])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('documents', ['project_code' => 'TSE-100-000', 'category' => 'legal', 'document_type' => 'MOU']);
+
+        // The upload form offers the three types, and the list shows the type of each file.
+        $this->actingAs($admin)->get('/projects/TSE-100-000/legal')->assertOk()
+            ->assertSee('Type of Document')
+            ->assertSee('MOA (Memorandum of Agreement)')
+            ->assertSee('LOA (Letter of Agreement)')
+            ->assertSee('MOU (Memorandum of Understanding)')
+            ->assertSee('title="MOU (Memorandum of Understanding)"', false);
+
+        // Other tabs do not ask for a type, and ignore one that is sent.
+        $this->actingAs($admin)->post('/projects/TSE-100-000/protocol/files', ['document_type' => 'MOA', 'files' => $file()])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('documents', ['category' => 'protocol', 'document_type' => null]);
+    }
+
+    public function test_proposal_and_reports_files_need_a_title(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $this->grantProjects($admin, ['TSE-100-000']);
+        $file = fn () => [UploadedFile::fake()->create('file.pdf', 10, 'application/pdf')];
+
+        foreach (['proposal' => 'Research proposal 2026', 'reports' => 'Annual accomplishment report'] as $tab => $title) {
+            $this->actingAs($admin)->post("/projects/TSE-100-000/{$tab}/files", ['files' => $file()])
+                ->assertSessionHasErrors('title');
+
+            $this->actingAs($admin)->get("/projects/TSE-100-000/{$tab}")->assertOk()
+                ->assertSee('name="title"', false);
+
+            $this->actingAs($admin)->post("/projects/TSE-100-000/{$tab}/files", ['title' => $title, 'files' => $file()])
+                ->assertSessionHasNoErrors();
+            $this->assertDatabaseHas('documents', ['project_code' => 'TSE-100-000', 'category' => $tab, 'title' => $title]);
+        }
+
+        // One file at a time, like a PPMP.
+        $this->actingAs($admin)->post('/projects/TSE-100-000/reports/files', [
+            'title' => 'Two files', 'files' => [UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'), UploadedFile::fake()->create('b.pdf', 10, 'application/pdf')],
+        ])->assertSessionHasErrors('files');
+
+        // The Protocol tab has no title box.
+        $this->actingAs($admin)->get('/projects/TSE-100-000/protocol')->assertOk()->assertDontSee('name="title"', false);
     }
 }

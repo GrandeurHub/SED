@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Services\DocumentStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ProjectController extends Controller
@@ -67,7 +68,8 @@ class ProjectController extends Controller
                 $query->where(function ($inner) use ($search) {
                     $inner->where('title', 'like', "%{$search}%")
                         ->orWhere('original_name', 'like', "%{$search}%")
-                        ->orWhere('year', 'like', "%{$search}%");
+                        ->orWhere('year', 'like', "%{$search}%")
+                        ->orWhere('document_type', 'like', "%{$search}%");
                 });
             })
             ->orderBy($sort, $direction)
@@ -90,13 +92,17 @@ class ProjectController extends Controller
         $this->ensureAccess($request, $code);
         $this->ensureCategory($category);
 
-        // A PPMP is filed one at a time, each with its own title and year.
+        // PPMP, Proposal and Reports are filed one at a time, each with its own title (a PPMP also has a year).
+        // A Legal document is filed with its type: MOA, LOA or MOU.
         $isPpmp = $category === 'ppmp';
+        $needsTitle = in_array($category, config('sed.titled_categories'), true);
+        $isLegal = $category === 'legal';
 
         $request->validate([
-            'title' => [$isPpmp ? 'required' : 'nullable', 'string', 'max:255'],
+            'title' => [$needsTitle ? 'required' : 'nullable', 'string', 'max:255'],
             'year' => [$isPpmp ? 'required' : 'nullable', 'integer', 'between:1990,2100'],
-            'files' => ['required', 'array', 'min:1', $isPpmp ? 'max:1' : 'max:100'],
+            'document_type' => [$isLegal ? 'required' : 'nullable', 'string', Rule::in(array_keys(config('sed.legal_types')))],
+            'files' => ['required', 'array', 'min:1', $needsTitle ? 'max:1' : 'max:100'],
             'files.*' => [
                 'file',
                 'mimes:'.implode(',', config('sed.allowed_extensions')),
@@ -111,8 +117,9 @@ class ProjectController extends Controller
                 'module' => Document::MODULE_PROJECT,
                 'project_code' => $code,
                 'category' => $category,
-                'title' => $isPpmp ? trim((string) $request->input('title')) : null,
+                'title' => $needsTitle ? trim((string) $request->input('title')) : null,
                 'year' => $isPpmp ? (int) $request->input('year') : null,
+                'document_type' => $isLegal ? (string) $request->input('document_type') : null,
             ], fn ($value) => $value !== null));
         }
 

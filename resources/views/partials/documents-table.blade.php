@@ -4,6 +4,7 @@
     $canDelete = auth()->user()->isSuperAdmin();
     $showYear = ($showYear ?? false) && $mode === 'project';
     $showType = ($showType ?? false) && $mode === 'contract';
+    $showDocumentType = ($showDocumentType ?? false) && $mode === 'project';
     $periodLabel = $periodLabel ?? 'Contract period';
 @endphp
 @if ($documents->count())
@@ -22,6 +23,7 @@
                 @else
                     <th>File</th>
                     @if ($showYear)<th>PPMP Year</th>@endif
+                    @if ($showDocumentType)<th>Type of Document</th>@endif
                 @endif
                 @if ($mode === 'mixed')<th>Location</th>@endif
                 @if ($mode === 'contract')
@@ -62,6 +64,11 @@
                             </div>
                         </td>
                         @if ($showYear)<td class="nowrap">{{ $document->year ?? '—' }}</td>@endif
+                        @if ($showDocumentType)
+                            <td class="nowrap">
+                                @if ($document->document_type)<span class="badge badge--doctype" title="{{ $document->document_type_label }}">{{ $document->document_type }}</span>@else<span class="muted">—</span>@endif
+                            </td>
+                        @endif
                     @endif
                     @if ($mode === 'mixed')
                         <td>{{ $document->location_label }}</td>

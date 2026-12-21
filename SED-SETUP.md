@@ -76,3 +76,10 @@ columns stay in the database (their data is kept) but are no longer shown.
   The image is `public/images/sed-property-map.png`; replace the file to change the map.
 - A deleted Contract or RFP keeps its file. The red Restore button under Add Contract / Add RFP lists the deleted files of that tab
   and brings them back (Super Administrator and Administrator). Run `php artisan migrate` after updating.
+
+## Legal type, Proposal / Reports titles, account order
+
+- Legal tab: adding a file asks for the Type of Document (MOA, LOA or MOU); the list shows it in a Type of Document column.
+  Legal files added earlier have no type. Run `php artisan migrate`.
+- Proposal and Reports tabs: adding a file asks for a Title (one file at a time, like PPMP).
+- Account Management is listed by role by default: Super Administrator, then Administrator, then User.

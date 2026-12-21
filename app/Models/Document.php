@@ -29,6 +29,7 @@ class Document extends Model
         'project_code',
         'category',
         'request_type',
+        'document_type',
         'title',
         'contractor_name',
         'contractor_user_id',
@@ -90,6 +91,12 @@ class Document extends Model
         }
 
         return ! $user->seesOnlyOwnContracts() || (int) $this->contractor_user_id === (int) $user->id;
+    }
+
+    /** "MOA (Memorandum of Agreement)" for a Legal document. */
+    public function getDocumentTypeLabelAttribute(): ?string
+    {
+        return config('sed.legal_types')[$this->document_type] ?? $this->document_type;
     }
 
     public function getPeriodLabelAttribute(): string

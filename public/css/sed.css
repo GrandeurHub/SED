@@ -571,3 +571,6 @@ a.stat--category.is-active:hover { background: var(--primary); }
 .badge--request-replacement { background: var(--warning-soft); color: var(--warning); }
 .badge--request-new_vacancy { background: var(--success-soft); color: var(--success); }
 select:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ---------- Legal: type of document badge ---------- */
+.badge--doctype { background: var(--primary-soft); color: var(--primary); font-weight: 700; letter-spacing: .03em; }
