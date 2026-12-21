@@ -226,6 +226,23 @@ class User extends Authenticatable
         return in_array($this->role, [self::ROLE_SUPER_ADMIN, self::ROLE_ADMIN], true);
     }
 
+    /**
+     * Every uploaded SC Contract of this account, newest first.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, Document>
+     */
+    public function contractHistory(): \Illuminate\Database\Eloquent\Collection
+    {
+        return Document::query()
+            ->where('module', Document::MODULE_CONTRACT)
+            ->where('category', 'contract')
+            ->where('contractor_user_id', $this->id)
+            ->orderByDesc('period_from')
+            ->orderByDesc('year')
+            ->orderByDesc('id')
+            ->get();
+    }
+
     public function roleLabel(): string
     {
         return self::ROLES[$this->role] ?? ucfirst((string) $this->role);

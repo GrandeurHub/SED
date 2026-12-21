@@ -143,17 +143,65 @@ class AccessControlTest extends TestCase
         $this->actingAs($member)->get('/accounts/inactive')->assertForbidden();
     }
 
-    public function test_users_can_upload_their_own_profile_photo(): void
+    public function test_everyone_manages_their_own_profile_photo_from_the_camera_icon(): void
     {
         Storage::fake('local');
-        $user = User::factory()->create(['role' => User::ROLE_USER]);
+        $file = fn () => UploadedFile::fake()->create('me.png', 50, 'image/png');
 
-        $this->actingAs($user)
-            ->post('/profile', ['avatar' => UploadedFile::fake()->create('me.png', 50, 'image/png')])
-            ->assertSessionHasNoErrors();
+        foreach ([User::ROLE_USER, User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN] as $role) {
+            $user = User::factory()->create(['role' => $role]);
 
-        $this->assertNotNull($user->fresh()->avatar_path);
-        $this->actingAs($user)->get('/avatars/'.$user->id)->assertOk();
+            // The camera icon sits on the photo; the old upload form at the bottom of the page is gone.
+            $this->actingAs($user)->get('/profile')->assertOk()
+                ->assertSee('avatar-edit__camera', false)
+                ->assertSee('data-avatar-input', false)
+                ->assertDontSee('Upload a new photo')
+                ->assertDontSee('Save photo');
+
+            $this->actingAs($user)->post('/profile', ['avatar' => $file()])->assertSessionHasNoErrors();
+            $this->assertNotNull($user->fresh()->avatar_path);
+            $this->actingAs($user)->get('/avatars/'.$user->id)->assertOk();
+
+            // With a photo, the same hover also offers to remove it.
+            $this->actingAs($user)->get('/profile')->assertSee('avatar-edit__remove', false);
+            $this->actingAs($user)->post('/profile', ['remove_avatar' => 1])->assertSessionHasNoErrors();
+            $this->assertNull($user->fresh()->avatar_path);
+        }
+    }
+
+    public function test_profile_lists_every_uploaded_contract_with_its_position_and_duration(): void
+    {
+        Storage::fake('local');
+        $mine = User::factory()->create(['role' => User::ROLE_USER, 'first_name' => 'Zharen', 'last_name' => 'Borja', 'id_number' => '21-0126']);
+        $other = User::factory()->create(['role' => User::ROLE_USER, 'id_number' => '99-0001']);
+
+        $this->contractFor($mine, ['category' => 'contract', 'position' => 'Research Assistant', 'year' => 2025, 'period_from' => '2025-01-01', 'period_to' => '2025-06-30']);
+        $this->contractFor($mine, ['category' => 'contract', 'position' => 'Senior Research Assistant', 'year' => 2026, 'period_from' => '2026-02-01', 'period_to' => '2026-12-31']);
+        $this->contractFor($mine, ['category' => 'rfp', 'position' => 'Only An RFP Position', 'year' => 2026, 'period_from' => '2026-03-01', 'period_to' => '2026-04-30']);
+        $this->contractFor($other, ['category' => 'contract', 'position' => 'Someone Elses Position', 'year' => 2026, 'period_from' => '2026-01-01', 'period_to' => '2026-12-31']);
+
+        $this->actingAs($mine)->get('/profile')->assertOk()
+            ->assertSeeInOrder(['ID Number', '21-0126', 'Current Position', 'Contracts', 'Position', 'Duration',
+                'Senior Research Assistant', 'Feb 01 – Dec 31, 2026', 'Research Assistant', 'Jan 01 – Jun 30, 2025'], false)
+            ->assertDontSee('Only An RFP Position')
+            ->assertDontSee('Someone Elses Position');
+
+        // Nothing to list for an account with no contract.
+        $none = User::factory()->create(['role' => User::ROLE_USER]);
+        $this->actingAs($none)->get('/profile')->assertOk()->assertDontSee('Duration');
+    }
+
+    public function test_project_titles_are_shown_in_full_in_settings(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $long = 'Socioeconomic Researches on the Philippine Rice Industry and Its Value Chain Across Regions';
+        \App\Models\Project::create(['code' => 'TSE-900-000', 'title' => $long]);
+
+        // The title sits in a box that grows with the text, so none of it is cut off.
+        $this->actingAs($admin)->get('/settings/projects')->assertOk()
+            ->assertSee('<textarea name="title"', false)
+            ->assertSee('data-autogrow', false)
+            ->assertSee($long);
     }
 
     public function test_inventory_can_be_exported_to_excel_and_pdf(): void

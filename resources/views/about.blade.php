@@ -43,7 +43,7 @@
         <ul>
             <li>A Super Administrator creates and edits accounts with first name, middle name, last name, ID number, email, role, <strong>employment type</strong> (Permanent Employee or Contract of Service) and the projects the account can open. The list can be sorted by clicking the ID No., Name, Email, Role, Employment or Created header.</li>
             <li>Deleted accounts move to <strong>Inactive accounts</strong>, where a Super Administrator or Administrator can restore them.</li>
-            <li><strong>My Profile</strong> lets everyone change their photo, and shows their ID number and current position taken from their latest contract.</li>
+            <li><strong>My Profile</strong> shows the ID number and current position taken from the latest contract, followed by the position and duration of every uploaded contract. Everyone can change or remove their own photo by hovering over it and clicking the camera icon.</li>
             <li><strong>Settings</strong> has two pages: <strong>Add Position</strong>, the list of positions used on contracts and RFPs, and <strong>Project Titles</strong>, the code and title of each project.</li>
         </ul>
 

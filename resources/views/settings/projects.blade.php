@@ -11,7 +11,7 @@
 
     @include('settings._tabs')
 
-    <div class="card settings-card">
+    <div class="card settings-card settings-card--wide">
         <form method="POST" action="{{ route('settings.projects.store') }}" class="people-add project-add">
             @csrf
             <input type="text" name="code" maxlength="20" required placeholder="Project code, e.g. TSE-400-000" aria-label="Project code" value="{{ old('code') }}">
@@ -29,7 +29,7 @@
                             @csrf
                             @method('PUT')
                             <input type="text" name="code" maxlength="20" required value="{{ $project->code }}" class="project-list__code-input" aria-label="Code of {{ $project->code }}">
-                            <input type="text" name="title" maxlength="255" required value="{{ $project->title }}" aria-label="Title of {{ $project->code }}">
+                            <textarea name="title" maxlength="255" required rows="1" data-autogrow aria-label="Title of {{ $project->code }}">{{ $project->title }}</textarea>
                             <button type="submit" class="btn btn--ghost btn--sm"><x-icon name="edit" /> Save</button>
                         </form>
                         <span class="muted small project-list__files">{{ $inUse ? $inUse.' '.\Illuminate\Support\Str::plural('file', $inUse) : 'No files yet' }}</span>

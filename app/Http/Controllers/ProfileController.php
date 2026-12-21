@@ -28,6 +28,7 @@ class ProfileController extends Controller
             'idNumber' => $lastContract?->contractor_id_number ?: $user->id_number,
             'position' => $lastContract?->position,
             'contractTypes' => config('sed.contract_types'),
+            'contracts' => $user->contractHistory(),
         ]);
     }
 

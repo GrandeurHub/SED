@@ -146,6 +146,29 @@
         sync();
     });
 
+    /* ---------- Profile photo: save it as soon as a picture is chosen ---------- */
+    document.querySelectorAll('[data-avatar-input]').forEach((input) => {
+        input.addEventListener('change', () => {
+            const file = input.files && input.files[0];
+            if (!file) { return; }
+            const maxKb = parseInt(input.dataset.maxKb || '2048', 10);
+            if (file.size > maxKb * 1024) {
+                alert('That photo is too big. Please choose one up to ' + Math.round(maxKb / 1024) + ' MB.');
+                input.value = '';
+                return;
+            }
+            input.closest('form').submit();
+        });
+    });
+
+    /* ---------- Text areas that grow to show everything that was typed (project titles) ---------- */
+    document.querySelectorAll('textarea[data-autogrow]').forEach((area) => {
+        const fit = () => { area.style.height = 'auto'; area.style.height = area.scrollHeight + 2 + 'px'; };
+        area.addEventListener('input', fit);
+        window.addEventListener('resize', fit);
+        fit();
+    });
+
     /* ---------- Flash messages ---------- */
     document.addEventListener('click', (event) => {
         const dismiss = event.target.closest('[data-dismiss]');

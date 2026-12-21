@@ -467,7 +467,7 @@ a.stat--category.is-active:hover { background: var(--primary); }
 /* ---------- Manage Accountable / Co-Accountable list ---------- */
 .people-add { display: flex; gap: 8px; margin: 12px 0; }
 .people-add input { flex: 1; min-width: 0; }
-.people-list { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; }
+.people-list { list-style: none; margin: 0; padding: 0; max-height: 58vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; }
 .people-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
 .people-list li + li { border-top: 1px solid var(--border); }
 .people-list form { margin: 0; }
@@ -498,7 +498,7 @@ a.stat--category.is-active:hover { background: var(--primary); }
 /* ---------- Manage service contractors ---------- */
 
 /* Settings pages */
-.settings-card { max-width: 720px; }
+.settings-card { max-width: 960px; }
 
 /* ---------- Project access (accounts) ---------- */
 .project-access { border: 1px dashed var(--border); border-radius: 12px; padding: 12px 14px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -574,3 +574,31 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 
 /* ---------- Legal: type of document badge ---------- */
 .badge--doctype { background: var(--primary-soft); color: var(--primary); font-weight: 700; letter-spacing: .03em; }
+
+/* ---------- My Profile: change the photo by hovering over it ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.avatar-edit { position: relative; width: 96px; height: 96px; border-radius: 50%; flex: 0 0 auto; }
+.avatar-edit__form { display: contents; }
+.avatar-edit__camera { position: absolute; inset: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, .55); color: #fff; cursor: pointer; opacity: 0; transition: opacity .15s ease; }
+.avatar-edit__camera .icon { width: 28px; height: 28px; }
+.avatar-edit__camera input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.avatar-edit:hover .avatar-edit__camera, .avatar-edit:focus-within .avatar-edit__camera { opacity: 1; }
+.avatar-edit__remove { position: absolute; top: -4px; right: -4px; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid var(--surface); background: var(--danger, #dc2626); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; transition: opacity .15s ease; }
+.avatar-edit__remove .icon { width: 14px; height: 14px; }
+.avatar-edit:hover .avatar-edit__remove, .avatar-edit:focus-within .avatar-edit__remove { opacity: 1; }
+@media (hover: none) {
+    /* Touch screens have no hover: keep a small camera badge on the photo instead. */
+    .avatar-edit__camera { inset: auto 0 0 auto; width: 32px; height: 32px; opacity: 1; background: var(--primary); border: 2px solid var(--surface); }
+    .avatar-edit__camera .icon { width: 16px; height: 16px; }
+    .avatar-edit__remove { opacity: 1; }
+}
+.profile__heading { margin: 22px 0 8px; font-size: 1rem; }
+.profile__contracts th, .profile__contracts td { white-space: normal; }
+.profile__contracts td.nowrap { white-space: nowrap; }
+
+/* ---------- Settings › Project Titles: the whole title is shown ---------- */
+.settings-card--wide { max-width: 1100px; }
+.project-list__form { align-items: flex-start; }
+.project-list__form textarea { flex: 1; min-width: 0; resize: none; overflow: hidden; line-height: 1.4; }
+.project-list li { align-items: flex-start; }
+.project-list__code-input { align-self: flex-start; }
