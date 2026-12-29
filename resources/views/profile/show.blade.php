@@ -16,7 +16,7 @@
                     <label class="avatar-edit__camera" title="Change profile photo">
                         <x-icon name="camera" />
                         <span class="sr-only">Change profile photo</span>
-                        <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp,image/gif" data-avatar-input data-max-kb="2048">
+                        <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp,image/gif" data-avatar-input data-crop-avatar data-max-kb="2048">
                     </label>
                 </form>
                 @if ($user->avatar_path)

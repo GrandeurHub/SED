@@ -95,3 +95,14 @@ columns stay in the database (their data is kept) but are no longer shown.
   96 px and 256 px copies for small and large displays. This needs PHP's GD extension (`extension=gd` in php.ini, normally
   already on in XAMPP); without it photos are stored as uploaded, like before. Photos uploaded earlier get their smaller
   copies the first time they are shown.
+
+## Photo crop, password rule, About page
+
+- Choosing a profile photo (My Profile camera icon, or the photo box when creating/editing an account) opens a crop window: drag to
+  move, use the slider or mouse wheel to zoom, then confirm. Only the cropped square is uploaded. No library or internet needed.
+- In Account Management the *Profile photo* box shows the account's current photo, with **Choose / Change photo** (opens the crop
+  window above the form) and **Remove photo**. The change is saved with the account when you press Save. Super Administrators can do
+  this for every account; Administrators for every account except Super Administrators.
+- Passwords (new accounts and password changes): at least 8 characters with uppercase and lowercase letters, a number and a
+  special symbol.
+- The About page was updated to describe the current system.

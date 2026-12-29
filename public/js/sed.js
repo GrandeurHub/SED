@@ -146,19 +146,255 @@
         sync();
     });
 
-    /* ---------- Profile photo: save it as soon as a picture is chosen ---------- */
-    document.querySelectorAll('[data-avatar-input]').forEach((input) => {
+    /* ---------- Profile photo: crop it first, then save ---------- */
+    // A small cropper with no library: drag to move, slider (or mouse wheel) to zoom. The cropped square is drawn on a
+    // canvas and put in the file box in place of the original picture.
+    const cropper = (() => {
+        const modal = document.getElementById('crop-modal');
+        if (!modal || typeof DataTransfer === 'undefined' || !document.createElement('canvas').getContext) { return null; }
+
+        const viewport = modal.querySelector('[data-crop-viewport]');
+        const image = modal.querySelector('[data-crop-image]');
+        const zoomInput = modal.querySelector('[data-crop-zoom]');
+        const confirmButton = modal.querySelector('[data-crop-confirm]');
+        let state = null;
+
+        const clamp = () => {
+            const scale = state.base * state.zoom;
+            state.x = Math.min(0, Math.max(state.size - state.width * scale, state.x));
+            state.y = Math.min(0, Math.max(state.size - state.height * scale, state.y));
+        };
+
+        const render = () => {
+            clamp();
+            const scale = state.base * state.zoom;
+            image.style.width = state.width + 'px';
+            image.style.height = state.height + 'px';
+            image.style.transform = 'translate(' + state.x + 'px,' + state.y + 'px) scale(' + scale + ')';
+        };
+
+        const setZoom = (value) => {
+            const scale = state.base * state.zoom;
+            // Zoom around the middle of the circle.
+            const centerX = (state.size / 2 - state.x) / scale;
+            const centerY = (state.size / 2 - state.y) / scale;
+            state.zoom = Math.min(4, Math.max(1, value));
+            zoomInput.value = String(state.zoom);
+            const next = state.base * state.zoom;
+            state.x = state.size / 2 - centerX * next;
+            state.y = state.size / 2 - centerY * next;
+            render();
+        };
+
+        const close = () => {
+            modal.hidden = true;
+            if (!document.querySelector('.modal:not([hidden])')) { document.body.classList.remove('modal-open'); }
+            if (state) { URL.revokeObjectURL(state.url); state = null; }
+            image.removeAttribute('src');
+        };
+
+        let drag = null;
+        viewport.addEventListener('pointerdown', (event) => {
+            if (!state) { return; }
+            drag = { x: event.clientX, y: event.clientY, startX: state.x, startY: state.y };
+            viewport.setPointerCapture(event.pointerId);
+            viewport.classList.add('is-dragging');
+        });
+        viewport.addEventListener('pointermove', (event) => {
+            if (!drag || !state) { return; }
+            state.x = drag.startX + (event.clientX - drag.x);
+            state.y = drag.startY + (event.clientY - drag.y);
+            render();
+        });
+        ['pointerup', 'pointercancel'].forEach((name) => viewport.addEventListener(name, () => {
+            drag = null;
+            viewport.classList.remove('is-dragging');
+        }));
+        viewport.addEventListener('wheel', (event) => {
+            if (!state) { return; }
+            event.preventDefault();
+            setZoom(state.zoom + (event.deltaY < 0 ? 0.1 : -0.1));
+        }, { passive: false });
+        zoomInput.addEventListener('input', () => { if (state) { setZoom(parseFloat(zoomInput.value)); } });
+        modal.querySelectorAll('[data-crop-cancel]').forEach((button) => button.addEventListener('click', close));
+
+        confirmButton.addEventListener('click', () => {
+            if (!state) { return; }
+            const { file, callback } = state;
+            const scale = state.base * state.zoom;
+            const side = state.size / scale;                       // size of the chosen square in the picture's own pixels
+            const output = Math.max(64, Math.min(512, Math.round(side)));
+            const canvas = document.createElement('canvas');
+            canvas.width = output;
+            canvas.height = output;
+            const context = canvas.getContext('2d');
+            const keepsAlpha = /^image\/(png|gif|webp)$/.test(file.type);
+            if (!keepsAlpha) { context.fillStyle = '#ffffff'; context.fillRect(0, 0, output, output); }
+            context.imageSmoothingEnabled = true;
+            context.imageSmoothingQuality = 'high';
+            context.drawImage(image, -state.x / scale, -state.y / scale, side, side, 0, 0, output, output);
+
+            const type = keepsAlpha ? 'image/png' : 'image/jpeg';
+            canvas.toBlob((blob) => {
+                if (!blob) { alert('The photo could not be cropped. Please try another picture.'); return; }
+                const cropped = new File([blob], keepsAlpha ? 'avatar.png' : 'avatar.jpg', { type });
+                close();
+                callback(cropped);
+            }, type, 0.92);
+        });
+
+        return {
+            open(file, label, callback) {
+                const url = URL.createObjectURL(file);
+                image.onload = () => {
+                    modal.hidden = false;
+                    document.body.classList.add('modal-open');
+                    const size = viewport.clientWidth;
+                    const base = size / Math.min(image.naturalWidth, image.naturalHeight);
+                    state = { file, url, callback, size, base, zoom: 1, width: image.naturalWidth, height: image.naturalHeight, x: 0, y: 0 };
+                    state.x = (size - state.width * base) / 2;
+                    state.y = (size - state.height * base) / 2;
+                    zoomInput.value = '1';
+                    confirmButton.textContent = label;
+                    render();
+                };
+                image.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    alert('That picture could not be opened. Please choose a JPG, PNG, WebP or GIF file.');
+                };
+                image.src = url;
+            },
+        };
+    })();
+
+    document.querySelectorAll('input[type="file"][data-avatar-input], input[type="file"][data-crop-avatar]').forEach((input) => {
         input.addEventListener('change', () => {
             const file = input.files && input.files[0];
             if (!file) { return; }
+
+            const savesNow = input.hasAttribute('data-avatar-input');   // My Profile saves as soon as the crop is done
             const maxKb = parseInt(input.dataset.maxKb || '2048', 10);
-            if (file.size > maxKb * 1024) {
-                alert('That photo is too big. Please choose one up to ' + Math.round(maxKb / 1024) + ' MB.');
+
+            if (!/^image\//.test(file.type)) {
+                alert('Please choose a picture file.');
                 input.value = '';
                 return;
             }
-            input.closest('form').submit();
+
+            // Without a cropper (very old browser) the picture is used as it is.
+            if (!cropper) {
+                if (file.size > maxKb * 1024) { alert('That photo is too big. Please choose one up to ' + Math.round(maxKb / 1024) + ' MB.'); input.value = ''; return; }
+                if (savesNow) { input.closest('form').submit(); }
+                return;
+            }
+
+            // Nothing is uploaded until the crop is confirmed, so the file box is emptied first.
+            input.value = '';
+            cropper.open(file, savesNow ? 'Crop & save' : 'Crop & use photo', (cropped) => {
+                if (cropped.size > maxKb * 1024) { alert('That photo is too big. Please choose one up to ' + Math.round(maxKb / 1024) + ' MB.'); return; }
+                const transfer = new DataTransfer();
+                transfer.items.add(cropped);
+                input.files = transfer.files;
+                input.dispatchEvent(new CustomEvent('avatar-cropped', { bubbles: true, detail: { file: cropped } }));
+                if (savesNow) { input.closest('form').submit(); }
+            });
         });
+    });
+
+    /* ---------- Account form: manage the profile photo (choose + crop, or remove) ---------- */
+    const photoFields = new WeakMap();
+    document.querySelectorAll('[data-photo-field]').forEach((field) => {
+        const image = field.querySelector('[data-photo-image]');
+        const initials = field.querySelector('[data-photo-initials]');
+        const removeButton = field.querySelector('[data-photo-remove]');
+        const removeLabel = field.querySelector('[data-photo-remove-label]');
+        const chooseLabel = field.querySelector('[data-photo-choose-label]');
+        const removeInput = field.querySelector('[data-photo-remove-input]');
+        const status = field.querySelector('[data-photo-status]');
+        const fileInput = field.querySelector('input[type="file"]');
+        const idle = status.textContent;
+        let current = { url: null, initials: '?' };   // the photo the account has now
+        let preview = null;                           // object URL of a newly chosen photo
+        let pendingFile = null;                       // the cropped photo waiting to be saved
+        let awaitingCrop = false;                     // a crop window was opened from this field
+
+        const forget = () => { if (preview) { URL.revokeObjectURL(preview); preview = null; } pendingFile = null; };
+        const show = (url) => {
+            image.hidden = !url;
+            initials.hidden = Boolean(url);
+            if (url) { image.src = url; }
+            initials.textContent = current.initials;
+        };
+
+        // mode: 'none' (no photo), 'current' (keeps its photo), 'new' (a cropped photo waits to be saved), 'removed'
+        const set = (mode) => {
+            removeInput.value = mode === 'removed' ? '1' : '';
+            if (mode === 'new') {
+                show(preview);
+                status.textContent = 'The new photo is saved when you press Save.';
+                removeLabel.textContent = 'Discard new photo';
+                removeButton.hidden = false;
+            } else if (mode === 'removed') {
+                show(null);
+                status.textContent = 'The photo is removed when you press Save.';
+                removeLabel.textContent = 'Keep current photo';
+                removeButton.hidden = false;
+            } else if (mode === 'current') {
+                show(current.url);
+                status.textContent = idle;
+                removeLabel.textContent = 'Remove photo';
+                removeButton.hidden = false;
+            } else {
+                show(null);
+                status.textContent = idle;
+                removeButton.hidden = true;
+            }
+            chooseLabel.textContent = (mode === 'current' || mode === 'new' || mode === 'removed') && current.url ? 'Change photo' : 'Choose photo';
+            field.dataset.photoMode = mode;
+        };
+
+        photoFields.set(field, (record) => {
+            forget();
+            current = { url: record && record.avatar_url ? record.avatar_url : null, initials: (record && record.initials) || '?' };
+            set(current.url ? 'current' : 'none');
+        });
+
+        fileInput.addEventListener('change', () => { awaitingCrop = true; });
+
+        fileInput.addEventListener('avatar-cropped', (event) => {
+            awaitingCrop = false;
+            forget();
+            pendingFile = event.detail.file;
+            preview = URL.createObjectURL(pendingFile);
+            set('new');
+        });
+
+        // Choosing another picture empties the file box. If that crop is cancelled, put the earlier cropped photo back.
+        document.querySelectorAll('[data-crop-cancel]').forEach((button) => button.addEventListener('click', () => {
+            if (!awaitingCrop) { return; }
+            awaitingCrop = false;
+            if (pendingFile && field.dataset.photoMode === 'new') {
+                const transfer = new DataTransfer();
+                transfer.items.add(pendingFile);
+                fileInput.files = transfer.files;
+            }
+        }));
+
+        removeButton.addEventListener('click', () => {
+            const mode = field.dataset.photoMode;
+            if (mode === 'new') {
+                // Drop the cropped picture and go back to what the account had.
+                fileInput.value = '';
+                forget();
+                set(current.url ? 'current' : 'none');
+            } else if (mode === 'removed') {
+                set('current');
+            } else {
+                set('removed');
+            }
+        });
+
+        set('none');
     });
 
     /* ---------- Text areas that grow to show everything that was typed (project titles) ---------- */
@@ -222,7 +458,13 @@
         document.querySelectorAll('[data-preview-body], [data-account-profile-body]').forEach((body) => body.replaceChildren());
     };
 
-    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeModals(); } });
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') { return; }
+        // While the crop window is open, Esc cancels only the crop: the form behind it keeps what was typed.
+        const crop = document.getElementById('crop-modal');
+        if (crop && !crop.hidden) { crop.querySelector('[data-crop-cancel]').click(); return; }
+        closeModals();
+    });
 
     /* Export dropdown: close when clicking elsewhere, choosing a format, or pressing Escape */
     const closeDropdowns = (except) => document.querySelectorAll('details[data-dropdown][open]').forEach((menu) => { if (menu !== except) { menu.open = false; } });
@@ -244,6 +486,7 @@
         clearComponents(form);
 
         form.querySelectorAll('[data-required-on-create]').forEach((field) => { field.required = !record; });
+        form.querySelectorAll('[data-photo-field]').forEach((field) => { const fill = photoFields.get(field); if (fill) { fill(record); } });
         const hint = form.querySelector('[data-password-hint]');
         if (hint) { hint.textContent = record ? '(leave blank to keep)' : ''; }
 

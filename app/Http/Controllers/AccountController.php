@@ -107,7 +107,7 @@ class AccountController extends Controller
             'role' => ['required', Rule::in(array_keys($request->user()->assignableRoles()))],
             'employment_type' => ['nullable', Rule::in(array_keys(User::EMPLOYMENT_TYPES))],
             'position' => ['nullable', 'string', Rule::in(ContractPosition::names())],
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'password' => ['required', 'confirmed', $this->passwordRule()],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             ...$this->projectRules(),
         ], $this->messages());
@@ -131,7 +131,7 @@ class AccountController extends Controller
             'employment_type' => ['nullable', Rule::in(array_keys(User::EMPLOYMENT_TYPES))],
             // The positions encoded in Settings > Add Position (a position already saved on the account stays allowed).
             'position' => ['nullable', 'string', Rule::in(array_filter([...ContractPosition::names(), $user->position]))],
-            'password' => ['nullable', 'confirmed', Password::min(8)],
+            'password' => ['nullable', 'confirmed', $this->passwordRule()],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             'remove_avatar' => ['nullable', 'boolean'],
             ...$this->projectRules(),
@@ -215,11 +215,24 @@ class AccountController extends Controller
      */
     private function messages(): array
     {
+        $passwordMessage = 'The password must be at least 8 characters and include uppercase and lowercase letters, a number and a special symbol (for example ! @ # $).';
+
         return [
+            'password.min' => $passwordMessage,
+            'password.letters' => $passwordMessage,
+            'password.mixed' => $passwordMessage,
+            'password.numbers' => $passwordMessage,
+            'password.symbols' => $passwordMessage,
             'id_number.unique' => 'That ID number already belongs to another account.',
             'email.unique' => 'That email already belongs to an account. If it was deleted, restore it from Inactive accounts.',
             'role.in' => 'You cannot give an account that role. Only a Super Administrator can create or promote a Super Administrator.',
         ];
+    }
+
+    /** At least 8 characters with uppercase and lowercase letters, numbers and special symbols. */
+    private function passwordRule(): Password
+    {
+        return Password::min(8)->mixedCase()->numbers()->symbols();
     }
 
     /**

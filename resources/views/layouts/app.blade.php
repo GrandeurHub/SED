@@ -51,6 +51,7 @@
 </div>
 
 @include('partials.preview-modal')
+@include('partials.crop-modal')
 @stack('modals')
 </body>
 </html>

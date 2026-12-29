@@ -60,7 +60,7 @@
                             @else
                             <div class="actions">
                                 <button type="button" class="btn btn--ghost btn--sm" data-resource-edit="account-modal"
-                                        data-record="{{ json_encode(['id' => $user->id, 'first_name' => $user->first_name, 'middle_name' => $user->middle_name, 'last_name' => $user->last_name, 'id_number' => $user->id_number, 'email' => $user->email, 'role' => $user->role, 'employment_type' => $user->employment_type, 'position' => $user->position, 'has_contract' => $user->hasUploadedContract(), 'projects' => $user->projectAccess->pluck('project_code')->all()]) }}">
+                                        data-record="{{ json_encode(['id' => $user->id, 'first_name' => $user->first_name, 'middle_name' => $user->middle_name, 'last_name' => $user->last_name, 'id_number' => $user->id_number, 'email' => $user->email, 'role' => $user->role, 'employment_type' => $user->employment_type, 'position' => $user->position, 'has_contract' => $user->hasUploadedContract(), 'avatar_url' => $user->avatar_path ? route('avatars.show', $user).'?s=256&v='.$user->updated_at?->timestamp : null, 'initials' => $user->initials(), 'projects' => $user->projectAccess->pluck('project_code')->all()]) }}">
                                     <x-icon name="edit" /> Edit
                                 </button>
                                 @unless ($user->is(auth()->user()))
@@ -139,15 +139,26 @@
                     @endforeach
                 </fieldset>
                 <div class="form__row">
-                    <label class="field"><span>Password <small class="muted" data-password-hint></small></span><input type="password" name="password" minlength="8" autocomplete="new-password" data-required-on-create></label>
+                    <label class="field"><span>Password <small class="muted" data-password-hint></small></span><input type="password" name="password" minlength="8" autocomplete="new-password" data-required-on-create pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,}" title="At least 8 characters with uppercase and lowercase letters, a number and a special symbol"></label>
                     <label class="field"><span>Confirm password</span><input type="password" name="password_confirmation" minlength="8" autocomplete="new-password" data-required-on-create></label>
                 </div>
-                <label class="field">
+                <div class="field photo-field" data-photo-field>
                     <span>Profile photo <small class="muted">(JPG, PNG, WebP or GIF, up to 2 MB)</small></span>
-                    <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp,image/gif">
-                </label>
-                <label class="check"><input type="checkbox" name="remove_avatar" value="1"> <span>Remove current photo</span></label>
-                <p class="muted small">When editing, leave the password blank to keep the current one. New accounts require a password.</p>
+                    <div class="photo-field__row">
+                        <img class="avatar avatar--lg photo-field__preview" data-photo-image alt="" hidden>
+                        <span class="avatar avatar--lg photo-field__preview" data-photo-initials>?</span>
+                        <div class="photo-field__actions">
+                            <label class="btn btn--ghost btn--sm photo-field__choose">
+                                <x-icon name="camera" /> <span data-photo-choose-label>Choose photo</span>
+                                <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp,image/gif" data-crop-avatar>
+                            </label>
+                            <button type="button" class="btn btn--ghost btn--sm" data-photo-remove hidden><x-icon name="trash" /> <span data-photo-remove-label>Remove photo</span></button>
+                            <input type="hidden" name="remove_avatar" value="" data-photo-remove-input>
+                            <small class="muted" data-photo-status>You crop the picture after choosing it.</small>
+                        </div>
+                    </div>
+                </div>
+                <p class="muted small">Password: at least 8 characters with uppercase and lowercase letters, a number and a special symbol (for example ! @ # $). When editing, leave it blank to keep the current one.</p>
                 <div class="modal__foot">
                     <button type="button" class="btn btn--ghost" data-modal-close>Cancel</button>
                     <button type="submit" class="btn btn--primary">Save</button>

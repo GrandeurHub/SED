@@ -434,7 +434,7 @@ class AccessControlTest extends TestCase
         $super = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
         $payload = fn (array $extra = []) => array_merge([
             'first_name' => 'Ana', 'last_name' => 'Reyes', 'email' => 'ana@example.com', 'role' => 'user',
-            'password' => 'password123', 'password_confirmation' => 'password123',
+            'password' => 'Password123!', 'password_confirmation' => 'Password123!',
         ], $extra);
 
         $this->actingAs($super)->post('/accounts', $payload(['employment_type' => 'permanent']))->assertSessionHasNoErrors();
@@ -1242,5 +1242,134 @@ class AccessControlTest extends TestCase
         $old = $user->avatar_path;
         $this->actingAs($user)->post('/profile', ['avatar' => UploadedFile::fake()->image('new.jpg', 600, 600)])->assertSessionHasNoErrors();
         Storage::disk('local')->assertMissing($old);
+    }
+
+    public function test_passwords_need_eight_characters_with_mixed_case_numbers_and_symbols(): void
+    {
+        $super = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+        $account = fn (string $password, string $email = 'new@sed.local') => [
+            'first_name' => 'New', 'last_name' => 'Person', 'email' => $email, 'role' => User::ROLE_USER,
+            'password' => $password, 'password_confirmation' => $password,
+        ];
+
+        foreach (['Ab1!', 'password123!', 'PASSWORD123!', 'Password!!!!', 'Password1234'] as $weak) {
+            $this->actingAs($super)->post('/accounts', $account($weak))->assertSessionHasErrors('password');
+        }
+        $this->assertDatabaseMissing('users', ['email' => 'new@sed.local']);
+
+        $this->actingAs($super)->post('/accounts', $account('Str0ng&Secret'))->assertSessionHasNoErrors();
+        $created = User::where('email', 'new@sed.local')->firstOrFail();
+
+        // The same rule applies when a password is changed; leaving it blank keeps the current one.
+        $payload = fn (array $extra = []) => array_merge(['first_name' => 'New', 'last_name' => 'Person', 'email' => 'new@sed.local', 'role' => User::ROLE_USER], $extra);
+        $this->actingAs($super)->put('/accounts/'.$created->id, $payload(['password' => 'weakpass', 'password_confirmation' => 'weakpass']))->assertSessionHasErrors('password');
+        $this->actingAs($super)->put('/accounts/'.$created->id, $payload())->assertSessionHasNoErrors();
+
+        $this->actingAs($super)->get('/accounts')->assertOk()->assertSee('special symbol');
+    }
+
+    public function test_profile_photos_can_be_cropped_before_saving(): void
+    {
+        $super = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+
+        // The crop window is on every page, and both photo boxes open it.
+        $this->actingAs($super)->get('/profile')->assertOk()
+            ->assertSee('id="crop-modal"', false)
+            ->assertSee('data-crop-viewport', false)
+            ->assertSee('data-avatar-input data-crop-avatar', false);
+        $this->actingAs($super)->get('/accounts')->assertOk()
+            ->assertSee('type="file" name="avatar"', false)
+            ->assertSee('data-crop-avatar', false);
+    }
+
+    public function test_the_account_form_manages_the_profile_photo_with_crop(): void
+    {
+        Storage::fake('local');
+        $super = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+        $withPhoto = User::factory()->create(['role' => User::ROLE_USER]);
+        $withoutPhoto = User::factory()->create(['role' => User::ROLE_USER]);
+        $this->actingAs($super)->put('/accounts/'.$withPhoto->id, [
+            'first_name' => 'Has', 'last_name' => 'Photo', 'email' => $withPhoto->email, 'role' => 'user',
+            'avatar' => UploadedFile::fake()->image('a.jpg', 600, 600),
+        ])->assertSessionHasNoErrors();
+
+        $page = $this->actingAs($super)->get('/accounts')->assertOk();
+
+        // The form has a photo box (preview, choose/change, remove) and the crop window opens above it.
+        $page->assertSee('data-photo-field', false)->assertSee('data-photo-image', false)->assertSee('data-photo-initials', false)
+            ->assertSee('data-photo-remove', false)->assertSee('data-photo-remove-input', false)
+            ->assertSee('type="file" name="avatar"', false)->assertSee('data-crop-avatar', false)
+            ->assertSee('class="modal modal--top" id="crop-modal"', false);
+        $this->assertStringContainsString('.modal--top { z-index: 200; }', file_get_contents(public_path('css/sed.css')));
+
+        // Each Edit button carries the current photo (or none) and the initials for the preview.
+        $this->assertStringContainsString('&quot;avatar_url&quot;:&quot;', $page->getContent());
+        $this->assertStringContainsString('avatars\\/'.$withPhoto->id.'?s=256', str_replace('&quot;', '"', $page->getContent()));
+        $this->assertStringContainsString('&quot;avatar_url&quot;:null', $page->getContent());
+        $this->assertNotNull($withoutPhoto->initials());
+    }
+
+    public function test_administrators_upload_replace_and_remove_account_photos_but_not_for_super_administrators(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN, 'first_name' => 'Ada', 'last_name' => 'Admin']);
+        $super = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN, 'first_name' => 'Sue', 'last_name' => 'Super']);
+        $member = User::factory()->create(['role' => User::ROLE_USER, 'first_name' => 'Mia', 'last_name' => 'Member']);
+        $form = fn (User $user, array $extra = []) => array_merge(['first_name' => $user->first_name, 'last_name' => $user->last_name, 'email' => $user->email, 'role' => $user->role], $extra);
+
+        // Upload while editing: the picture is stored as a clean 512 px square.
+        $this->actingAs($admin)->put('/accounts/'.$member->id, $form($member, ['avatar' => UploadedFile::fake()->image('big.jpg', 1200, 800)]))->assertSessionHasNoErrors();
+        $first = $member->fresh()->avatar_path;
+        $this->assertNotNull($first);
+        $this->assertSame([512, 512], array_slice(getimagesizefromstring(Storage::disk('local')->get($first)), 0, 2));
+
+        // Replace: the old picture is deleted.
+        $this->actingAs($admin)->put('/accounts/'.$member->id, $form($member, ['avatar' => UploadedFile::fake()->image('new.png', 640, 640)]))->assertSessionHasNoErrors();
+        $this->assertNotSame($first, $member->fresh()->avatar_path);
+        Storage::disk('local')->assertMissing($first);
+
+        // Saving without touching the photo keeps it; an empty remove box (the form sends one) does not remove it.
+        $kept = $member->fresh()->avatar_path;
+        $this->actingAs($admin)->put('/accounts/'.$member->id, $form($member, ['remove_avatar' => '']))->assertSessionHasNoErrors();
+        $this->assertSame($kept, $member->fresh()->avatar_path);
+
+        // Remove.
+        $this->actingAs($admin)->put('/accounts/'.$member->id, $form($member, ['remove_avatar' => '1']))->assertSessionHasNoErrors();
+        $this->assertNull($member->fresh()->avatar_path);
+        Storage::disk('local')->assertMissing($kept);
+
+        // A photo can be added when the account is created.
+        $this->actingAs($admin)->post('/accounts', [
+            'first_name' => 'Brand', 'last_name' => 'New', 'email' => 'brand.new@sed.local', 'role' => 'user',
+            'password' => 'Str0ngPassw0rd!', 'password_confirmation' => 'Str0ngPassw0rd!',
+            'avatar' => UploadedFile::fake()->image('p.jpg', 300, 300),
+        ])->assertSessionHasNoErrors();
+        $this->assertNotNull(User::where('email', 'brand.new@sed.local')->firstOrFail()->avatar_path);
+
+        // Only pictures up to 2 MB are accepted.
+        $this->actingAs($admin)->put('/accounts/'.$member->id, $form($member, ['avatar' => UploadedFile::fake()->image('huge.jpg', 600, 600)->size(3000)]))->assertSessionHasErrors('avatar');
+        $this->actingAs($admin)->put('/accounts/'.$member->id, $form($member, ['avatar' => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')]))->assertSessionHasErrors('avatar');
+
+        // An Administrator cannot change a Super Administrator's photo; a Super Administrator can.
+        $this->actingAs($admin)->put('/accounts/'.$super->id, $form($super, ['avatar' => UploadedFile::fake()->image('x.jpg', 300, 300)]))->assertForbidden();
+        $this->assertNull($super->fresh()->avatar_path);
+        $this->actingAs($super)->put('/accounts/'.$admin->id, $form($admin, ['avatar' => UploadedFile::fake()->image('x.jpg', 300, 300)]))->assertSessionHasNoErrors();
+        $this->assertNotNull($admin->fresh()->avatar_path);
+
+        // Plain Users cannot manage other accounts' photos.
+        $this->actingAs($member)->put('/accounts/'.$admin->id, $form($admin, ['remove_avatar' => '1']))->assertForbidden();
+    }
+
+    public function test_about_page_describes_the_current_system(): void
+    {
+        $user = User::factory()->create(['role' => User::ROLE_USER]);
+
+        $this->actingAs($user)->get('/about')->assertOk()
+            ->assertSee('Type of Document')
+            ->assertSee('Rows per page')
+            ->assertSee('Restore')
+            ->assertSee('Last updated')
+            ->assertSee('crop')
+            ->assertSee('special symbol');
     }
 }
