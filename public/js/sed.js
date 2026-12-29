@@ -169,6 +169,29 @@
         fit();
     });
 
+    /* ---------- Account lists: click a name to open that profile in a pop-up ---------- */
+    document.addEventListener('click', async (event) => {
+        const trigger = event.target.closest('[data-account-profile]');
+        if (!trigger) { return; }
+        event.preventDefault();
+
+        const modal = openModal('account-profile-modal');
+        if (!modal) { return; }
+        const body = modal.querySelector('[data-account-profile-body]');
+        body.innerHTML = '<p class="muted">Loading profile…</p>';
+
+        try {
+            const response = await fetch(trigger.dataset.accountProfile, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                credentials: 'same-origin',
+            });
+            if (!response.ok) { throw new Error('Profile could not be loaded'); }
+            body.innerHTML = await response.text();
+        } catch (error) {
+            body.textContent = 'The profile could not be loaded. Please try again.';
+        }
+    });
+
     /* ---------- Flash messages ---------- */
     document.addEventListener('click', (event) => {
         const dismiss = event.target.closest('[data-dismiss]');
@@ -196,7 +219,7 @@
     const closeModals = () => {
         document.querySelectorAll('.modal').forEach((modal) => { modal.hidden = true; });
         document.body.classList.remove('modal-open');
-        document.querySelectorAll('[data-preview-body]').forEach((body) => body.replaceChildren());
+        document.querySelectorAll('[data-preview-body], [data-account-profile-body]').forEach((body) => body.replaceChildren());
     };
 
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeModals(); } });
@@ -249,13 +272,24 @@
             if (Array.isArray(record.projects)) {
                 form.querySelectorAll('input[name="projects[]"]').forEach((box) => { box.checked = record.projects.includes(box.value); });
             }
+            setPositionLock(form, Boolean(record.has_contract));
         } else {
+            setPositionLock(form, false);
             form.action = form.dataset.storeUrl;
             methodInput.disabled = true;
             title.textContent = form.dataset.createTitle;
         }
         syncComponentSection(form);
         syncProjectAccess(form);
+    };
+
+    // The position of an account that has an uploaded contract comes from that contract, so it cannot be edited here.
+    const setPositionLock = (form, locked) => {
+        const field = form.elements.position;
+        if (!field || field.tagName !== 'SELECT') { return; }
+        field.disabled = locked;
+        const hint = form.querySelector('[data-position-hint]');
+        if (hint) { hint.hidden = !locked; }
     };
 
     /* ---------- Account form: project access applies to Administrators and Users only ---------- */

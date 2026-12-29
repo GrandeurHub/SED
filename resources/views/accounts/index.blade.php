@@ -3,7 +3,7 @@
 
 @section('content')
     <div class="page-head">
-        <div><h1>Account Management</h1><p class="muted">Create, update and delete system accounts. Deleted accounts go to Inactive accounts.</p></div>
+        <div><h1>Account Management</h1><p class="muted">Create, update and delete system accounts. Click a name to see that person's profile. Deleted accounts go to Inactive accounts.</p></div>
         <button type="button" class="btn btn--primary" data-resource-create="account-modal"><x-icon name="plus" /> New account</button>
     </div>
 
@@ -31,7 +31,7 @@
                 @foreach ($users as $user)
                     <tr>
                         <td class="nowrap">{{ $user->id_number ?: '—' }}</td>
-                        <td><div class="file-cell"><x-avatar :user="$user" /><span class="file-title">{{ $user->name }}</span>@if ($user->is(auth()->user()))<span class="badge badge--in-use">You</span>@endif</div></td>
+                        <td><div class="file-cell"><x-avatar :user="$user" /><button type="button" class="link-btn file-title" data-account-profile="{{ route('accounts.profile', $user) }}" title="View profile">{{ $user->name }}</button>@if ($user->is(auth()->user()))<span class="badge badge--in-use">You</span>@endif</div></td>
                         <td>{{ $user->email }}</td>
                         <td><span class="badge badge--role-{{ $user->role }}">{{ $user->roleLabel() }}</span></td>
                         <td>
@@ -55,9 +55,12 @@
                         </td>
                         <td class="nowrap">{{ $user->created_at->format('M d, Y') }}</td>
                         <td>
+                            @if (! auth()->user()->canManageAccount($user))
+                                <span class="muted small">View only</span>
+                            @else
                             <div class="actions">
                                 <button type="button" class="btn btn--ghost btn--sm" data-resource-edit="account-modal"
-                                        data-record="{{ json_encode(['id' => $user->id, 'first_name' => $user->first_name, 'middle_name' => $user->middle_name, 'last_name' => $user->last_name, 'id_number' => $user->id_number, 'email' => $user->email, 'role' => $user->role, 'employment_type' => $user->employment_type, 'projects' => $user->projectAccess->pluck('project_code')->all()]) }}">
+                                        data-record="{{ json_encode(['id' => $user->id, 'first_name' => $user->first_name, 'middle_name' => $user->middle_name, 'last_name' => $user->last_name, 'id_number' => $user->id_number, 'email' => $user->email, 'role' => $user->role, 'employment_type' => $user->employment_type, 'position' => $user->position, 'has_contract' => $user->hasUploadedContract(), 'projects' => $user->projectAccess->pluck('project_code')->all()]) }}">
                                     <x-icon name="edit" /> Edit
                                 </button>
                                 @unless ($user->is(auth()->user()))
@@ -68,6 +71,7 @@
                                     </form>
                                 @endunless
                             </div>
+                            @endif
                         </td>
                     </tr>
                 @endforeach
@@ -78,6 +82,7 @@
 @endsection
 
 @push('modals')
+    @include('accounts._profile-modal')
     <div class="modal" id="account-modal" hidden>
         <div class="modal__backdrop" data-modal-close></div>
         <div class="modal__dialog" role="dialog" aria-modal="true">
@@ -115,6 +120,16 @@
                         @endforeach
                     </select>
                     <small class="muted">In Inventory, Permanent Employees are listed under Accountable and Contract of Service under Co-Accountable. The name is saved on a record when it is chosen, so changing an account later does not change records already made.</small>
+                </label>
+                <label class="field"><span>Current position</span>
+                    <select name="position">
+                        <option value="">— Not set —</option>
+                        @foreach ($positions as $positionOption)
+                            <option value="{{ $positionOption }}">{{ $positionOption }}</option>
+                        @endforeach
+                    </select>
+                    <small class="muted" data-position-hint hidden>This account has an uploaded contract, so its position comes from the latest contract.</small>
+                    @if (empty($positions))<small class="muted">No positions yet. Add them under Settings → Add Position.</small>@endif
                 </label>
                 <fieldset class="project-access" data-project-access>
                     <legend>Project access</legend>

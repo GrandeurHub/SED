@@ -56,8 +56,8 @@
 
         @if (auth()->user()->canManageFiles())
             <div class="nav__divider"></div>
-            {{-- Super Administrators open the account list; Administrators can only reach Inactive accounts. --}}
-            <a href="{{ auth()->user()->isSuperAdmin() ? route('accounts.index') : route('accounts.inactive') }}"
+            {{-- Account Management: Super Administrators and Administrators --}}
+            <a href="{{ route('accounts.index') }}"
                class="nav__item {{ request()->routeIs('accounts.*') ? 'is-active' : '' }}" title="Account Management">
                 <span class="nav__icon"><x-icon name="users" /></span><span class="nav__label">Account Management</span>
             </a>
@@ -77,7 +77,15 @@
     <div class="sidebar__foot">
         <a href="{{ route('profile.show') }}" class="user-chip" title="My profile">
             <x-avatar :user="auth()->user()" />
-            <span class="user-chip__text"><strong>{{ auth()->user()->display_name }}</strong><small>{{ auth()->user()->roleLabel() }}</small></span>
+            @php
+                $chipPosition = (string) auth()->user()->currentPosition();
+                $chipShowsRole = auth()->user()->canManageFiles(); // Super Administrators and Administrators
+            @endphp
+            <span class="user-chip__text">
+                <strong>{{ auth()->user()->display_name }}</strong>
+                @if ($chipPosition !== '')<small title="{{ $chipPosition }}">{{ $chipPosition }}</small>@endif
+                @if ($chipShowsRole)<small class="user-chip__role">{{ auth()->user()->roleLabel() }}</small>@endif
+            </span>
         </a>
     </div>
 </aside>

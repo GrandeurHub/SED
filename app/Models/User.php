@@ -47,6 +47,7 @@ class User extends Authenticatable
         'password',
         'role',
         'employment_type',
+        'position',
         'avatar_path',
     ];
 
@@ -220,6 +221,27 @@ class User extends Authenticatable
         return $this->role === self::ROLE_SUPER_ADMIN;
     }
 
+    /**
+     * Super Administrators manage every account. Administrators manage accounts too,
+     * except Super Administrator accounts (so nobody can promote themselves or lock a Super Administrator out).
+     */
+    public function canManageAccount(User $target): bool
+    {
+        return $this->isSuperAdmin() || ($this->role === self::ROLE_ADMIN && ! $target->isSuperAdmin());
+    }
+
+    /**
+     * The roles this account may give to others.
+     *
+     * @return array<string, string>
+     */
+    public function assignableRoles(): array
+    {
+        return $this->isSuperAdmin()
+            ? self::ROLES
+            : array_diff_key(self::ROLES, [self::ROLE_SUPER_ADMIN => true]);
+    }
+
     /** Super administrators and administrators may add files and inventory records. */
     public function canManageFiles(): bool
     {
@@ -241,6 +263,23 @@ class User extends Authenticatable
             ->orderByDesc('year')
             ->orderByDesc('id')
             ->get();
+    }
+
+    public function hasUploadedContract(): bool
+    {
+        return Document::query()
+            ->where('module', Document::MODULE_CONTRACT)
+            ->where('contractor_user_id', $this->id)
+            ->exists();
+    }
+
+    /**
+     * The position taken from the latest uploaded contract. An account without any contract (for example an
+     * Administrator) uses the position set by hand.
+     */
+    public function currentPosition(): ?string
+    {
+        return $this->lastContract()?->position ?: ($this->position ?: null);
     }
 
     public function roleLabel(): string

@@ -41,7 +41,7 @@
 
         <h3>Accounts</h3>
         <ul>
-            <li>A Super Administrator creates and edits accounts with first name, middle name, last name, ID number, email, role, <strong>employment type</strong> (Permanent Employee or Contract of Service) and the projects the account can open. The list can be sorted by clicking the ID No., Name, Email, Role, Employment or Created header.</li>
+            <li>Super Administrators and Administrators open <strong>Account Management</strong> to create and edit accounts with first name, middle name, last name, ID number, email, role, <strong>employment type</strong> (Permanent Employee or Contract of Service) and the projects the account can open. The list can be sorted by clicking the ID No., Name, Email, Role, Employment or Created header.</li>
             <li>Deleted accounts move to <strong>Inactive accounts</strong>, where a Super Administrator or Administrator can restore them.</li>
             <li><strong>My Profile</strong> shows the ID number and current position taken from the latest contract, followed by the position and duration of every uploaded contract. Everyone can change or remove their own photo by hovering over it and clicking the camera icon.</li>
             <li><strong>Settings</strong> has two pages: <strong>Add Position</strong>, the list of positions used on contracts and RFPs, and <strong>Project Titles</strong>, the code and title of each project.</li>
@@ -74,8 +74,8 @@
                 <tr><td>Add and edit inventory</td><td>Yes</td><td>Yes</td><td>No</td></tr>
                 <tr><td>Delete inventory records</td><td>Yes</td><td>No</td><td>No</td></tr>
                 <tr><td>Settings (positions, project codes and titles)</td><td>Yes</td><td>Yes</td><td>No</td></tr>
-                <tr><td>Create, edit and delete accounts, assign projects</td><td>Yes</td><td>No</td><td>No</td></tr>
-                <tr><td>Restore accounts from Inactive accounts</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+                <tr><td>Create, edit and delete accounts, assign projects</td><td>Yes</td><td>Yes (not Super Administrator accounts)</td><td>No</td></tr>
+                <tr><td>Restore accounts from Inactive accounts</td><td>Yes</td><td>Yes (not Super Administrator accounts)</td><td>No</td></tr>
                 <tr><td>Change own profile photo</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
                 </tbody>
             </table>

@@ -34,13 +34,36 @@
             </div>
         </div>
 
-        @if ($idNumber || $lastContract)
+        @if ($idNumber || $lastContract || $position || $canEditPosition)
             <dl class="profile__details">
                 <div><dt>ID Number</dt><dd>{{ $idNumber ?: '—' }}</dd></div>
-                <div><dt>Current Position</dt><dd>{{ $position ?: '—' }}</dd></div>
+                <div>
+                    <dt>Current Position</dt>
+                    @if ($canEditPosition)
+                        <dd>
+                            <form method="POST" action="{{ route('profile.position') }}" class="position-edit">
+                                @csrf
+                                <select name="position" aria-label="Current position">
+                                    <option value="">— Not set —</option>
+                                    @foreach ($positions as $positionOption)
+                                        <option value="{{ $positionOption }}" @selected($position === $positionOption)>{{ $positionOption }}</option>
+                                    @endforeach
+                                </select>
+                                <button type="submit" class="btn btn--primary btn--sm">Save</button>
+                            </form>
+                            @if (empty($positions))
+                                <small class="muted">No positions yet. Add them under Settings → Add Position.</small>
+                            @endif
+                        </dd>
+                    @else
+                        <dd>{{ $position ?: '—' }}</dd>
+                    @endif
+                </div>
             </dl>
             @if ($lastContract)
                 <p class="muted small">Based on your latest {{ $contractTypes[$lastContract->category] ?? 'contract' }} ({{ $lastContract->period_label }}, {{ $lastContract->year }}).</p>
+            @elseif ($canEditPosition)
+                <p class="muted small">No contract on record, so the position is set here. Once a contract is uploaded for this account, its position is used instead.</p>
             @else
                 <p class="muted small">No contract on record yet.</p>
             @endif

@@ -83,3 +83,15 @@ columns stay in the database (their data is kept) but are no longer shown.
   Legal files added earlier have no type. Run `php artisan migrate`.
 - Proposal and Reports tabs: adding a file asks for a Title (one file at a time, like PPMP).
 - Account Management is listed by role by default: Super Administrator, then Administrator, then User.
+
+## Position in the sidebar, editing the position, sharper profile photos
+
+- Sidebar, under the name: a User sees their position (from the latest contract); a Super Administrator or Administrator sees
+  the position then the role, e.g. "Computer Programmer I | Super Administrator". Run `php artisan migrate` (adds users.position).
+- An account with no uploaded contract (for example an Administrator) has its position set by hand: Super Administrators and
+  Administrators on My Profile (their own), Super Administrators also in Account Management. The dropdown lists the positions
+  encoded under Settings > Add Position. With an uploaded contract, the latest contract's position is used.
+- Profile photos are stored as a clean 512 px square (turned upright, cropped, resampled in steps and lightly sharpened) with
+  96 px and 256 px copies for small and large displays. This needs PHP's GD extension (`extension=gd` in php.ini, normally
+  already on in XAMPP); without it photos are stored as uploaded, like before. Photos uploaded earlier get their smaller
+  copies the first time they are shown.

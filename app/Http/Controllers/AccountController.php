@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ContractPosition;
 use App\Models\Document;
 use App\Models\Project;
 use App\Models\User;
@@ -58,8 +59,9 @@ class AccountController extends Controller
 
         return view('accounts.index', [
             'users' => $users->get(),
-            'roles' => User::ROLES,
+            'roles' => $request->user()->assignableRoles(),
             'projectTitles' => Project::titles(),
+            'positions' => ContractPosition::names(),
         ]);
     }
 
@@ -70,8 +72,27 @@ class AccountController extends Controller
         ]);
     }
 
-    public function restore(User $user): RedirectResponse
+    /**
+     * The profile of an account, as the content of the pop-up in the account lists.
+     */
+    public function profile(User $user): View
     {
+        $lastContract = $user->lastContract();
+
+        return view('accounts._profile', [
+            'user' => $user,
+            'lastContract' => $lastContract,
+            'idNumber' => $lastContract?->contractor_id_number ?: $user->id_number,
+            'position' => $user->currentPosition(),
+            'contractTypes' => config('sed.contract_types'),
+            'contracts' => $user->contractHistory(),
+        ]);
+    }
+
+    public function restore(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($request->user()->canManageAccount($user), 403, 'Only a Super Administrator can restore a Super Administrator account.');
+
         $user->restore();
 
         return back()->with('status', $user->name.' was restored and can log in again.');
@@ -83,8 +104,9 @@ class AccountController extends Controller
             ...$this->nameRules(),
             'id_number' => ['nullable', 'string', 'max:50', 'unique:users,id_number'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'role' => ['required', Rule::in(array_keys(User::ROLES))],
+            'role' => ['required', Rule::in(array_keys($request->user()->assignableRoles()))],
             'employment_type' => ['nullable', Rule::in(array_keys(User::EMPLOYMENT_TYPES))],
+            'position' => ['nullable', 'string', Rule::in(ContractPosition::names())],
             'password' => ['required', 'confirmed', Password::min(8)],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             ...$this->projectRules(),
@@ -99,12 +121,16 @@ class AccountController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        abort_unless($request->user()->canManageAccount($user), 403, 'Only a Super Administrator can change a Super Administrator account.');
+
         $validated = $request->validate([
             ...$this->nameRules(),
             'id_number' => ['nullable', 'string', 'max:50', Rule::unique('users', 'id_number')->ignore($user->id)],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'role' => ['required', Rule::in(array_keys(User::ROLES))],
+            'role' => ['required', Rule::in(array_keys($request->user()->assignableRoles()))],
             'employment_type' => ['nullable', Rule::in(array_keys(User::EMPLOYMENT_TYPES))],
+            // The positions encoded in Settings > Add Position (a position already saved on the account stays allowed).
+            'position' => ['nullable', 'string', Rule::in(array_filter([...ContractPosition::names(), $user->position]))],
             'password' => ['nullable', 'confirmed', Password::min(8)],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             'remove_avatar' => ['nullable', 'boolean'],
@@ -117,6 +143,11 @@ class AccountController extends Controller
 
         if (blank($validated['password'] ?? null)) {
             unset($validated['password']);
+        }
+
+        // An account with an uploaded contract takes its position from that contract.
+        if ($user->hasUploadedContract()) {
+            unset($validated['position']);
         }
 
         $user->update(Arr::except($this->tidy($validated), ['avatar', 'remove_avatar', 'projects']));
@@ -134,6 +165,8 @@ class AccountController extends Controller
 
     public function destroy(Request $request, User $user): RedirectResponse
     {
+        abort_unless($request->user()->canManageAccount($user), 403, 'Only a Super Administrator can delete a Super Administrator account.');
+
         if ($user->is($request->user())) {
             return back()->withErrors(['account' => 'You cannot delete your own account.']);
         }
@@ -185,6 +218,7 @@ class AccountController extends Controller
         return [
             'id_number.unique' => 'That ID number already belongs to another account.',
             'email.unique' => 'That email already belongs to an account. If it was deleted, restore it from Inactive accounts.',
+            'role.in' => 'You cannot give an account that role. Only a Super Administrator can create or promote a Super Administrator.',
         ];
     }
 

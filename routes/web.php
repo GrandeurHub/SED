@@ -26,6 +26,9 @@ Route::middleware('auth')->group(function () {
     // Profile photos
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::post('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/position', [ProfileController::class, 'updatePosition'])
+        ->middleware('role:super_admin,admin')
+        ->name('profile.position');
     Route::get('/avatars/{user}', [ProfileController::class, 'avatar'])->withTrashed()->name('avatars.show');
 
     // Projects
@@ -83,14 +86,13 @@ Route::middleware('auth')->group(function () {
         Route::put('/projects/{project}', [ProjectSettingsController::class, 'update'])->name('projects.update');
     });
 
-    // Inactive accounts: Administrators and Super Administrators can restore them
+    // Account management: Super Administrators and Administrators.
+    // (An Administrator cannot touch Super Administrator accounts: see User::canManageAccount().)
     Route::middleware('role:super_admin,admin')->prefix('accounts')->name('accounts.')->group(function () {
         Route::get('/inactive', [AccountController::class, 'inactive'])->name('inactive');
         Route::post('/{user}/restore', [AccountController::class, 'restore'])->withTrashed()->name('restore');
-    });
+        Route::get('/{user}/profile', [AccountController::class, 'profile'])->withTrashed()->name('profile');
 
-    // Account management
-    Route::middleware('role:super_admin')->prefix('accounts')->name('accounts.')->group(function () {
         Route::get('/', [AccountController::class, 'index'])->name('index');
         Route::post('/', [AccountController::class, 'store'])->name('store');
         Route::put('/{user}', [AccountController::class, 'update'])->name('update');

@@ -58,24 +58,111 @@ class AccessControlTest extends TestCase
         $this->actingAs($admin)->delete('/documents/'.$document->id)->assertForbidden();
     }
 
-    public function test_only_super_administrators_manage_accounts(): void
+    public function test_super_administrators_and_administrators_manage_accounts_but_users_do_not(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+        $member = User::factory()->create(['role' => User::ROLE_USER]);
 
-        $this->actingAs($admin)->get('/accounts')->assertForbidden();
+        $this->actingAs($member)->get('/accounts')->assertForbidden();
+        $this->actingAs($admin)->get('/accounts')->assertOk();
         $this->actingAs($superAdmin)->get('/accounts')->assertOk();
 
-        $this->actingAs($superAdmin)->post('/accounts', [
-            'first_name' => 'New',
-            'last_name' => 'Person',
-            'email' => 'new.person@sed.local',
-            'role' => User::ROLE_USER,
-            'password' => 'Str0ngPassw0rd!',
-            'password_confirmation' => 'Str0ngPassw0rd!',
-        ])->assertRedirect();
+        foreach ([$admin, $superAdmin] as $actor) {
+            $email = 'new.'.$actor->role.'@sed.local';
+            $this->actingAs($actor)->post('/accounts', [
+                'first_name' => 'New',
+                'last_name' => 'Person',
+                'email' => $email,
+                'role' => User::ROLE_USER,
+                'password' => 'Str0ngPassw0rd!',
+                'password_confirmation' => 'Str0ngPassw0rd!',
+            ])->assertRedirect();
 
-        $this->assertDatabaseHas('users', ['email' => 'new.person@sed.local', 'role' => User::ROLE_USER, 'name' => 'New Person']);
+            $this->assertDatabaseHas('users', ['email' => $email, 'role' => User::ROLE_USER, 'name' => 'New Person']);
+        }
+
+        // The Account Management link goes to the account list for both.
+        $this->actingAs($admin)->get('/')->assertOk()->assertSee('href="'.route('accounts.index').'"', false);
+        $this->actingAs($superAdmin)->get('/')->assertOk()->assertSee('href="'.route('accounts.index').'"', false);
+    }
+
+    public function test_administrators_cannot_touch_super_administrator_accounts(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $super = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN, 'first_name' => 'Sue', 'last_name' => 'Boss']);
+        $other = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $member = User::factory()->create(['role' => User::ROLE_USER]);
+        $form = fn (array $extra = []) => array_merge([
+            'first_name' => 'Changed', 'last_name' => 'Name', 'email' => 'changed'.uniqid().'@sed.local', 'role' => User::ROLE_USER,
+        ], $extra);
+
+        // An Administrator can edit and delete Administrators and Users...
+        $this->actingAs($admin)->put('/accounts/'.$member->id, $form(['role' => User::ROLE_ADMIN]))->assertSessionHasNoErrors();
+        $this->assertSame(User::ROLE_ADMIN, $member->fresh()->role);
+        $this->actingAs($admin)->put('/accounts/'.$other->id, $form())->assertSessionHasNoErrors();
+        $this->actingAs($admin)->delete('/accounts/'.$other->id)->assertRedirect();
+        $this->assertSoftDeleted('users', ['id' => $other->id]);
+
+        // ...but cannot hand out the Super Administrator role, create or promote one...
+        $this->actingAs($admin)->post('/accounts', $form(['role' => User::ROLE_SUPER_ADMIN, 'password' => 'Str0ngPassw0rd!', 'password_confirmation' => 'Str0ngPassw0rd!']))
+            ->assertSessionHasErrors('role');
+        $this->actingAs($admin)->put('/accounts/'.$member->id, $form(['role' => User::ROLE_SUPER_ADMIN]))->assertSessionHasErrors('role');
+        $this->actingAs($admin)->put('/accounts/'.$admin->id, $form(['role' => User::ROLE_SUPER_ADMIN]))->assertSessionHasErrors('role');
+        $this->assertSame(User::ROLE_ADMIN, $admin->fresh()->role);
+
+        // ...and cannot edit, delete or restore a Super Administrator.
+        $this->actingAs($admin)->put('/accounts/'.$super->id, $form())->assertForbidden();
+        $this->actingAs($admin)->delete('/accounts/'.$super->id)->assertForbidden();
+        $this->assertNotSoftDeleted('users', ['id' => $super->id]);
+        $super2 = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+        $super2->delete();
+        $this->actingAs($admin)->post('/accounts/'.$super2->id.'/restore')->assertForbidden();
+        $this->assertSoftDeleted('users', ['id' => $super2->id]);
+
+        // The list shows the Super Administrator as view only, and the role box has no Super Administrator choice.
+        $page = $this->actingAs($admin)->get('/accounts')->assertOk()->assertSee('Sue Boss')->assertSee('View only');
+        $this->assertStringNotContainsString('<option value="super_admin"', $page->getContent());
+
+        // A Super Administrator still manages everything.
+        $this->actingAs($super)->put('/accounts/'.$member->id, $form(['role' => User::ROLE_SUPER_ADMIN]))->assertSessionHasNoErrors();
+        $this->assertSame(User::ROLE_SUPER_ADMIN, $member->fresh()->role);
+        $this->assertStringContainsString('<option value="super_admin"', $this->actingAs($super)->get('/accounts')->getContent());
+    }
+
+    public function test_clicking_a_name_in_the_account_list_opens_that_profile_in_a_pop_up(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $member = User::factory()->create([
+            'role' => User::ROLE_USER, 'first_name' => 'Zharen', 'middle_name' => 'May', 'last_name' => 'Borja',
+            'id_number' => '21-0126', 'email' => 'zharen@sed.local', 'employment_type' => User::EMPLOYMENT_CONTRACT,
+        ]);
+        $this->contractFor($member, ['category' => 'contract', 'position' => 'Research Assistant', 'year' => 2026, 'period_from' => '2026-02-01', 'period_to' => '2026-12-31']);
+        $this->contractFor($member, ['category' => 'contract', 'position' => 'Project Assistant', 'year' => 2025, 'period_from' => '2025-01-01', 'period_to' => '2025-06-30']);
+
+        // Every name in the list is a button that points at that account's profile; the pop-up is on the page.
+        $this->actingAs($admin)->get('/accounts')->assertOk()
+            ->assertSee('data-account-profile="'.route('accounts.profile', $member).'"', false)
+            ->assertSee('id="account-profile-modal"', false)
+            ->assertSee('data-account-profile-body', false);
+
+        // The pop-up shows the profile: ID number, current position and every contract with its duration.
+        $this->actingAs($admin)->get('/accounts/'.$member->id.'/profile')->assertOk()
+            ->assertSeeInOrder(['Zharen May Borja', 'zharen@sed.local', 'User', 'Contract of Service', 'ID Number', '21-0126', 'Current Position', 'Research Assistant',
+                'Contracts', 'Position', 'Duration', 'Research Assistant', 'Feb 01 – Dec 31, 2026', 'Project Assistant', 'Jan 01 – Jun 30, 2025'], false)
+            ->assertDontSee('<html', false);
+
+        // Inactive accounts open too, and the Inactive list has the same pop-up.
+        $member->delete();
+        $this->actingAs($admin)->get('/accounts/'.$member->id.'/profile')->assertOk()->assertSee('Inactive')->assertSee('Zharen May Borja');
+        $this->actingAs($admin)->get('/accounts/inactive')->assertOk()
+            ->assertSee('data-account-profile="'.route('accounts.profile', $member).'"', false)
+            ->assertSee('id="account-profile-modal"', false);
+
+        // Plain Users cannot open other people's profiles.
+        $user = User::factory()->create(['role' => User::ROLE_USER]);
+        $this->actingAs($user)->get('/accounts/'.$admin->id.'/profile')->assertForbidden();
     }
 
     public function test_projects_page_opens_with_dropdown_and_document_tabs(): void
@@ -1059,5 +1146,101 @@ class AccessControlTest extends TestCase
 
         // The Protocol tab has no title box.
         $this->actingAs($admin)->get('/projects/TSE-100-000/protocol')->assertOk()->assertDontSee('name="title"', false);
+    }
+
+    public function test_sidebar_shows_the_position_and_the_role_on_separate_lines(): void
+    {
+        Storage::fake('local');
+        $super = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN, 'position' => 'Computer Programmer I']);
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $member = User::factory()->create(['role' => User::ROLE_USER, 'first_name' => 'Zharen', 'last_name' => 'Borja', 'id_number' => '21-0126']);
+
+        // Super Administrator: the position, and the role on the next line (no "Position | Role" any more).
+        $this->actingAs($super)->get('/')->assertOk()
+            ->assertSeeInOrder(['<small title="Computer Programmer I">Computer Programmer I</small>', '<small class="user-chip__role">Super Administrator</small>'], false)
+            ->assertDontSee('Computer Programmer I | Super Administrator');
+
+        // Administrator without a position: just the role line.
+        $this->actingAs($admin)->get('/')->assertOk()
+            ->assertSee('<small class="user-chip__role">Administrator</small>', false);
+
+        // A User sees only the position, taken from the latest contract; nothing when there is none, and never a role line.
+        $this->actingAs($member)->get('/')->assertOk()->assertDontSee('user-chip__role', false);
+        $this->contractFor($member, ['category' => 'contract', 'position' => 'Research Assistant', 'period_from' => '2026-01-01', 'period_to' => '2026-12-31']);
+        $this->actingAs($member)->get('/')->assertOk()
+            ->assertSee('<small title="Research Assistant">Research Assistant</small>', false)
+            ->assertDontSee('user-chip__role', false)
+            ->assertDontSee('Research Assistant | User');
+    }
+
+    public function test_administrators_set_their_position_from_the_encoded_list_while_they_have_no_contract(): void
+    {
+        Storage::fake('local');
+        \App\Models\ContractPosition::create(['name' => 'Computer Programmer I']);
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $member = User::factory()->create(['role' => User::ROLE_USER]);
+
+        $this->actingAs($member)->post('/profile/position', ['position' => 'Computer Programmer I'])->assertForbidden();
+
+        $this->actingAs($admin)->post('/profile/position', ['position' => 'Not Listed'])->assertSessionHasErrors('position');
+        $this->actingAs($admin)->post('/profile/position', ['position' => 'Computer Programmer I'])->assertSessionHasNoErrors();
+        $this->assertSame('Computer Programmer I', $admin->fresh()->position);
+
+        $this->actingAs($admin)->get('/profile')->assertOk()
+            ->assertSee('name="position"', false)
+            ->assertSee('Computer Programmer I');
+
+        // Once a contract is uploaded for the account, its position is used and the box is gone.
+        $this->contractFor($admin, ['category' => 'contract', 'position' => 'Senior Analyst', 'period_from' => '2026-01-01', 'period_to' => '2026-12-31']);
+        $this->actingAs($admin)->post('/profile/position', ['position' => 'Computer Programmer I'])->assertForbidden();
+        $this->actingAs($admin)->get('/profile')->assertOk()
+            ->assertDontSee('name="position"', false)
+            ->assertSee('Senior Analyst');
+    }
+
+    public function test_super_administrators_edit_the_position_of_accounts_without_a_contract(): void
+    {
+        Storage::fake('local');
+        \App\Models\ContractPosition::create(['name' => 'Computer Programmer I']);
+        \App\Models\ContractPosition::create(['name' => 'Statistician II']);
+        $super = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+        $target = User::factory()->create(['role' => User::ROLE_ADMIN, 'first_name' => 'Tess', 'last_name' => 'Target', 'email' => 'tess@sed.local']);
+        $payload = fn (array $extra = []) => array_merge([
+            'first_name' => 'Tess', 'last_name' => 'Target', 'email' => 'tess@sed.local', 'role' => User::ROLE_ADMIN,
+        ], $extra);
+
+        $this->actingAs($super)->put('/accounts/'.$target->id, $payload(['position' => 'Not Listed']))->assertSessionHasErrors('position');
+        $this->actingAs($super)->put('/accounts/'.$target->id, $payload(['position' => 'Computer Programmer I']))->assertSessionHasNoErrors();
+        $this->assertSame('Computer Programmer I', $target->fresh()->position);
+
+        // With an uploaded contract the position of the account is not changed here.
+        $this->contractFor($target, ['category' => 'contract', 'position' => 'Senior Analyst']);
+        $this->actingAs($super)->put('/accounts/'.$target->id, $payload(['position' => 'Statistician II']))->assertSessionHasNoErrors();
+        $this->assertSame('Computer Programmer I', $target->fresh()->position);
+    }
+
+    public function test_profile_photos_are_stored_as_clean_square_pictures(): void
+    {
+        if (! extension_loaded('gd')) {
+            $this->markTestSkipped('The GD extension is not installed.');
+        }
+
+        Storage::fake('local');
+        $user = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $this->actingAs($user)->post('/profile', ['avatar' => UploadedFile::fake()->image('me.jpg', 1200, 800)])->assertSessionHasNoErrors();
+        $user->refresh();
+
+        // The stored picture is a 512 px square, with 96 px and 256 px copies for small and large uses.
+        $this->assertSame([512, 512], array_slice(getimagesizefromstring(Storage::disk('local')->get($user->avatar_path)), 0, 2));
+        foreach ([96, 256] as $size) {
+            $response = $this->actingAs($user)->get('/avatars/'.$user->id.'?s='.$size)->assertOk();
+            $this->assertSame([$size, $size], array_slice(getimagesizefromstring($response->streamedContent()), 0, 2));
+        }
+
+        // A new photo replaces the old one and its copies.
+        $old = $user->avatar_path;
+        $this->actingAs($user)->post('/profile', ['avatar' => UploadedFile::fake()->image('new.jpg', 600, 600)])->assertSessionHasNoErrors();
+        Storage::disk('local')->assertMissing($old);
     }
 }

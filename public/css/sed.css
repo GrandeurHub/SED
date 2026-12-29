@@ -602,3 +602,25 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .project-list__form textarea { flex: 1; min-width: 0; resize: none; overflow: hidden; line-height: 1.4; }
 .project-list li { align-items: flex-start; }
 .project-list__code-input { align-self: flex-start; }
+
+/* ---------- Sidebar name line (position | role) ---------- */
+.user-chip__text small { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+
+/* ---------- Smooth profile pictures ---------- */
+img.avatar { image-rendering: auto; -ms-interpolation-mode: bicubic; }
+
+/* ---------- Edit the current position on My Profile ---------- */
+.position-edit { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+.position-edit select { min-width: 220px; }
+
+/* ---------- Sidebar user box: the account role sits on its own line, in yellow-orange ---------- */
+.user-chip__text small.user-chip__role { color: #e08700; font-weight: 600; }
+[data-theme="dark"] .user-chip__text small.user-chip__role { color: #fbad1f; }
+
+/* ---------- Account lists: click a name to open the profile pop-up ---------- */
+.link-btn { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: var(--primary); text-align: left; cursor: pointer; }
+.link-btn:hover, .link-btn:focus-visible { text-decoration: underline; }
+.account-profile { padding: 4px 22px 22px; overflow-y: auto; }
+.account-profile .profile { margin-bottom: 8px; }
+.account-profile .profile__info .badge { margin-right: 6px; }
+.badge--danger { background: var(--danger-soft); color: var(--danger); }
